@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+/* Small global defaults. We'll build a proper design system in later phases. */
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background-color: #f8fafc;
+  color: #0f172a;
+}
