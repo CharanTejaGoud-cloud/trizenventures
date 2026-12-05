@@ -28,6 +28,7 @@ A MERN stack application where service providers register, complete their profil
 
 - Secure seeded admin login; public admin registration is impossible
 - Dashboard statistics for draft, pending, approved, and rejected profiles
+- Derived review-funnel metrics: submitted, reviewed, drafts, and approval rate
 - Pending-first application queue with server-side search, status filtering, and pagination
 - Review the provider's profile, photo, and documents
 - Approve an application, or reject it with required remarks
@@ -323,13 +324,15 @@ A headless Chrome check exercised the real React app against the live API. **16/
   - regex-character escaping
   - query validation for status, page, limit, and search length
   - anonymous and provider access rejection
-- **14/14** browser checks passed in headless Chrome, covering:
+- **8/8** admin stats checks passed, covering status totals, derived submitted/reviewed counts, draft exclusion, approval-rate calculation, and anonymous access rejection.
+- **14/14** admin queue browser checks passed in headless Chrome, covering:
   - shareable URL state for search, status, and page
   - ten-result page size and next/previous navigation
   - filter/search combinations and the empty state
   - clear-search behavior
   - a 390 px mobile layout with no horizontal overflow
   - no browser console errors
+- **3/3** dashboard browser checks passed for the loaded funnel metrics, 390 px mobile layout, and console cleanliness.
 
 The production build passes with `npm run build`. The disposable test users and profiles created for this verification were removed afterward.
 

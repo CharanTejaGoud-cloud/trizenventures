@@ -572,7 +572,20 @@ A valid provider token receives `403`.
 
 ## GET /admin/stats
 
-Returns counts across all provider profiles.
+Returns counts across all provider profiles plus derived review-funnel metrics.
+
+Fields:
+
+| Field | Meaning |
+|---|---|
+| `totalProviders` | All provider profiles, including drafts |
+| `draft` | Profiles not yet submitted |
+| `pending` | Submitted profiles awaiting review |
+| `approved` | Approved profiles |
+| `rejected` | Rejected profiles |
+| `submitted` | `pending + approved + rejected` |
+| `reviewed` | `approved + rejected` |
+| `approvalRate` | `approved / reviewed` as a rounded percentage, or `null` when nothing has been reviewed |
 
 **Success – 200**
 
@@ -585,7 +598,10 @@ Returns counts across all provider profiles.
     "draft": 4,
     "pending": 3,
     "approved": 4,
-    "rejected": 1
+    "rejected": 1,
+    "submitted": 8,
+    "reviewed": 5,
+    "approvalRate": 80
   }
 }
 ```
