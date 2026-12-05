@@ -2,7 +2,7 @@
 
 A MERN stack application where service providers register, complete their profile, upload verification documents, and submit their application for admin review. Admins can review, approve, or reject applications.
 
-> Status: **Phases 1–3 complete.** Project setup, authentication, role authorization, provider profile editing, application status, and Cloudinary photo uploads are working against MongoDB Atlas.
+> Status: **Phases 1–4 complete.** Authentication, role authorization, provider profiles, Cloudinary photo uploads, private verification documents, application submission, and the admin review workflow are working against MongoDB Atlas.
 
 ## Tech Stack
 
@@ -10,28 +10,51 @@ A MERN stack application where service providers register, complete their profil
 - **Backend:** Node.js, Express, MongoDB, Mongoose, JWT, bcryptjs, Multer, Cloudinary, Zod
 - **Tools:** Git, Postman, MongoDB Atlas, Vercel (frontend), Render (backend)
 
+## Features
+
+### Provider
+
+- Register and log in with a provider account
+- Edit service categories, skills, experience, location, and phone
+- Upload or replace a profile photo
+- Upload identity documents and certificates
+- See profile completion and submission readiness
+- Submit an application for review
+- Track draft, pending, approved, and rejected states
+- Read rejection feedback and resubmit after making changes
+- View short-lived signed links to their own verification documents
+
+### Admin
+
+- Secure seeded admin login; public admin registration is impossible
+- Dashboard statistics for draft, pending, approved, and rejected profiles
+- Pending-first application queue with status filtering
+- Review the provider's profile, photo, and documents
+- Approve an application, or reject it with required remarks
+- Backend-enforced authorization on every admin route
+
 ## Project Structure
 
 ```
 trizenVentures/
 ├── client/                  # React frontend
 │   └── src/
-│       ├── components/      # reusable UI, form controls, photo uploader, route guard
+│       ├── components/      # reusable UI, form controls, document UI, route guard
 │       ├── context/         # AuthContext
 │       ├── hooks/           # useAuth
 │       ├── layouts/         # AuthLayout, DashboardLayout
-│       ├── pages/           # auth, dashboards, profile, application status
+│       ├── pages/           # auth, provider, documents, admin review pages
 │       ├── services/        # Axios instance + API modules
-│       └── utils/           # constants, navigation, Zod schemas, error mapping
+│       └── utils/           # constants, navigation, formatting, Zod schemas
 ├── server/                  # Express backend
 │   └── src/
 │       ├── config/          # MongoDB, DNS
 │       ├── controllers/     # HTTP handlers
 │       ├── middleware/      # auth, validation, upload, errors
 │       ├── models/          # User, ProviderProfile, file metadata
-│       ├── routes/          # auth and provider routes
+│       ├── routes/          # auth, provider, and admin routes
 │       ├── scripts/         # secure admin seed
-│       ├── services/        # auth, provider, and Cloudinary logic
+│       ├── services/        # auth, provider, admin, and Cloudinary logic
 │       ├── utils/           # errors, responses, constants
 │       └── validators/      # Zod schemas
 └── docs/                    # API documentation
@@ -41,7 +64,8 @@ trizenVentures/
 
 - Node.js 20+ and npm
 - MongoDB Atlas cluster (or local MongoDB)
-- Cloudinary account with an API key that has **upload/create** permission
+- Cloudinary account
+- A Cloudinary API key with **upload/create and delete** permission. A read-only key cannot upload or remove assets.
 
 ## Local Setup
 
@@ -79,7 +103,7 @@ cd server
 npm run seed:admin
 ```
 
-The script reads `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `server/.env`. Running it again is safe; it reports that the admin already exists.
+The script reads `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `server/.env`. Running it again is safe; it reports that the admin already exists. If you deliberately rotate the password later, update that admin account separately or remove it in a development database before seeding again.
 
 After seeding, log in through the normal login page. The backend role decides whether you land on `/dashboard` or `/admin`.
 
@@ -91,7 +115,7 @@ After seeding, log in through the normal login page. The backend role decides wh
 | `MONGODB_URI` | MongoDB Atlas connection string |
 | `JWT_SECRET` | Secret used to sign/verify JWTs |
 | `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name |
-| `CLOUDINARY_API_KEY` | Cloudinary API key; must have upload/create permission |
+| `CLOUDINARY_API_KEY` | Cloudinary API key; must have upload/create and delete permission |
 | `CLOUDINARY_API_SECRET` | Cloudinary API secret |
 | `FRONTEND_URL` | Allowed CORS origin |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Seed credentials for the first admin |
@@ -131,43 +155,73 @@ To fix it:
 2. Go to **Settings → API Keys**.
 3. Generate a new key with **Full access** or at least **Upload/create** permission.
 4. Put the new key and secret in `server/.env`.
-5. Restart the backend and upload a profile photo again.
+5. Restart the backend and upload again.
 
 Never paste the secret into chat, screenshots, or Git. `.env` files are git-ignored; `.env.example` only contains placeholders.
 
-## Authentication
+## Authentication and Authorization
 
 - Passwords are hashed with bcrypt (12 rounds).
 - JWTs contain `{ id, role }` and expire in 7 days.
 - The frontend stores the token and Axios attaches `Authorization: Bearer <token>`.
-- `protect` verifies the token and loads the current user.
+- `protect` verifies the token and reloads the current user from MongoDB.
 - `authorize(...roles)` enforces roles on the server.
 - Registration always creates a `provider`; a `role` field in the request is stripped by Zod.
+- `User.role` is immutable by application design.
 - Admins cannot register publicly; the seed script is the only admin creation path.
 
 See [docs/API.md](docs/API.md) for endpoint details and examples.
 
-## Provider Profile (Phase 3)
+## Provider Profile and Documents
 
 Providers can:
 
 - Add a phone number
 - Choose 1–5 service categories
-- Add up to 20 skills
+- Add 1–20 skills
 - Record 0–60 years of experience
 - Add city, area, state, and a 6-digit pincode
 - Upload a JPG, PNG, or WebP profile photo up to 5 MB
+- Upload up to 10 verification documents
+- Categorize each verification document as `identity` or `certificate`
+- Upload JPG, PNG, WebP, or PDF verification documents up to 5 MB each
 
-Endpoints:
+Profile photos are public image assets. Verification documents are uploaded to Cloudinary as **private** assets:
 
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `GET` | `/api/providers/me` | Fetch the full provider profile |
-| `PUT` | `/api/providers/profile` | Update profile details |
-| `POST` | `/api/providers/photo` | Upload a profile photo (`multipart/form-data`, field `photo`) |
-| `GET` | `/api/providers/status` | Fetch status, completion, dates, and edit permission |
+- MongoDB stores only the Cloudinary `publicId`, resource type, format, original name, MIME type, size, and upload time.
+- No persistent Cloudinary document URL is stored.
+- Authorized provider/admin reads generate a fresh signed URL that expires after 15 minutes.
+- PDF documents use Cloudinary's signed private-download endpoint; images use a private signed delivery URL.
+- A database write failure rolls back the newly uploaded Cloudinary asset.
+- Replacing a profile photo deletes the old asset; deleting a document removes its Cloudinary asset.
 
-### Edit rules
+### Completion calculation
+
+The profile has eight completion checks:
+
+1. Phone number
+2. Service categories
+3. Skills
+4. Experience
+5. City
+6. Area
+7. Profile photo
+8. At least one identity document
+
+The completion percentage is completed checks divided by eight. A profile only reaches **100%** after an identity document is uploaded. Certificates are optional for completion and submission.
+
+### Submission rules
+
+A provider can submit only when all of these are true:
+
+- The profile is in `draft` or `rejected`
+- Completion is 100%
+- A profile photo exists
+- At least one `identity` document exists
+
+The provider must fix these blockers; the UI displays the same readiness checklist, but the backend is authoritative.
+
+## Application Status Lifecycle
 
 ```
 draft ──submit──> pending ──approve──> approved
@@ -178,88 +232,115 @@ draft ──submit──> pending ──approve──> approved
 ```
 
 - Profiles are editable only in `draft` or `rejected`.
-- Editing a rejected profile returns it to `draft`; admin remarks stay visible until the next submission.
-- `pending` and `approved` profiles are locked by the backend.
+- Editing a rejected profile returns it to `draft`; the rejection remarks remain until the next submission.
+- Resubmitting clears the old rejection remarks and review fields.
+- `pending` and `approved` profiles are locked by the backend for profile, photo, document, and submission changes.
+- Only `pending` applications can be reviewed.
+- Rejection requires admin remarks of 1–1000 characters.
+- Approval remarks are optional and are not stored.
 
-### Upload pipeline
+## API Summary
 
-```
-multipart/form-data
-→ Multer memoryStorage (no files written to server disk)
-→ MIME type and 5 MB limit
-→ Cloudinary upload_stream
-→ save only file metadata in MongoDB
-→ delete the old Cloudinary photo
-→ delete the new asset if the database save fails
-```
+All endpoints are under `/api`. Protected routes require a bearer token.
 
-Profile photos are public images. Verification documents in Phase 4 will use a private access model.
+| Method | Endpoint | Access | Purpose |
+|---|---|---|---|
+| `GET` | `/health` | Public | Health check |
+| `POST` | `/auth/register` | Public | Register a provider |
+| `POST` | `/auth/login` | Public | Log in as provider or admin |
+| `GET` | `/auth/me` | Authenticated | Current user and profile summary |
+| `GET` | `/providers/me` | Provider | Full provider profile |
+| `PUT` | `/providers/profile` | Provider | Update profile details |
+| `POST` | `/providers/photo` | Provider | Upload/replace profile photo |
+| `POST` | `/providers/documents` | Provider | Upload a verification document |
+| `DELETE` | `/providers/documents/:documentId` | Provider | Delete a verification document |
+| `POST` | `/providers/submit` | Provider | Submit for review |
+| `GET` | `/providers/status` | Provider | Status, readiness, and review dates |
+| `GET` | `/admin/stats` | Admin | Status counts |
+| `GET` | `/admin/applications` | Admin | Submitted application list |
+| `GET` | `/admin/applications/:id` | Admin | Application detail |
+| `PATCH` | `/admin/applications/:id/review` | Admin | Approve or reject |
 
-### Completion calculation
-
-The profile has eight completion checks: phone, categories, skills, experience, city, area, photo, and verification documents. Until document upload is added, a fully completed Phase 3 profile tops out at **88%** (7 of 8 checks). The final 12% comes from verification documents.
-
-## Application Status Lifecycle
-
-Only `draft`/`rejected` profiles may be edited; only `pending` applications may be reviewed. Submission and admin review endpoints are added in Phase 4.
+The application queue excludes drafts, orders pending applications first, and returns at most 100 records. Pagination and search are deferred to the next phase.
 
 ## Verification
 
-### Phase 3 API verification
+### Phase 3 API and UI
 
-- **33/33** profile and authorization integration checks passed against MongoDB Atlas:
-  - registration and empty profile
-  - profile updates and persistence
-  - duplicate category and skill rejection
-  - unknown category, invalid phone, and invalid pincode rejection
-  - completion percentage math
-  - file type and 5 MB limit rejection
-  - status endpoint and `canEdit`
-  - pending profile lock (409)
-  - rejected → draft edit behavior with remarks preserved
-  - anonymous, provider, and admin role enforcement
-- **20/20** live Cloudinary photo checks passed:
-  - successful upload and metadata persistence
-  - completion rising from 75% to 88%
-  - replacement upload
-  - old Cloudinary asset deletion
-  - pending-state upload lock (409)
-- **Browser upload flow verified:** file preview → upload → Cloudinary URL → database metadata → 88% completion, with no browser errors.
+- **33/33** profile and authorization integration checks passed against MongoDB Atlas.
+- **20/20** live Cloudinary profile-photo checks passed, including replacement and old-asset deletion.
+- Browser checks covered profile rendering, validation, photo upload, role redirects, and a 390 px mobile layout.
 
-### Phase 3 UI verification
+### Phase 4 backend
 
-A headless Chrome check rendered the real app against the live API:
+- **20/20** provider/authorization checks passed, covering:
+  - document upload metadata and private Cloudinary storage
+  - signed document URL generation
+  - document deletion
+  - completion and identity requirements
+  - submission blockers and submission
+  - pending/approved edit locks
+  - anonymous, provider, and admin authorization
+- **14/14** admin-flow checks passed after the seed credentials were synchronized, covering:
+  - dashboard statistics
+  - pending-first application listing and status filtering
+  - application detail with signed documents
+  - PDF identity document viewing
+  - rejection with remarks
+  - provider rejection display and resubmission
+  - approval
+  - review lock enforcement
 
-- Dashboard shows welcome text, status, 75% completion, and both quick actions
-- Profile page renders existing phone, categories, skills, location, and photo controls
-- Browser-side Zod validation blocks an invalid phone number
-- Status page renders draft state, completion, review dates, and onboarding journey
-- A provider visiting `/admin` is redirected to `/dashboard`
-- Mobile layout at 390 px has no horizontal overflow, the navigation drawer opens, and profile values render correctly
-- No browser console errors or page exceptions
+### Phase 4 browser flow
 
-The production build passes with `npm run build`.
+A headless Chrome check exercised the real React app against the live API. **16/16 checks passed:**
 
-### Manual test
+1. Provider login and dashboard
+2. Ready-to-submit documents page
+3. Certificate upload through the file input
+4. Certificate deletion through the UI
+5. Application submission and pending lock
+6. Admin login and live dashboard statistics
+7. Pending queue rendering
+8. Admin application detail with document link
+9. Admin rejection with remarks
+10. Provider rejection feedback
+11. Provider edit/resubmission after rejection
+12. Admin approval
+13. Provider approved state
+14. Mobile documents page at 390 px
+15. No horizontal overflow
+16. No browser console errors
 
-1. Register at `http://localhost:5173/register`.
+The production build passes with `npm run build`. The disposable test users, profiles, and Cloudinary assets created for this verification were removed afterward.
+
+> Note: `npm run lint` could not run in this Windows environment because Application Control blocks the `oxlint` native binary. This is an environment issue, not an application build failure.
+
+## Manual Test Flow
+
+1. Register a provider at `http://localhost:5173/register`.
 2. Open **My profile** and fill phone, categories, skills, experience, and location.
-3. Save and confirm completion rises to 75%.
-4. Upload a profile photo and confirm completion rises to 88%.
-5. Open **Application status** and confirm the draft state and timeline.
-6. Log out, log in with the seeded admin, and confirm `/admin`.
-7. Try opening `/admin` as a provider: the UI redirects and the API independently enforces the role.
+3. Save and upload a profile photo.
+4. Open **Documents**, upload an identity document, and optionally a certificate.
+5. Confirm completion is 100% and the submit button is enabled.
+6. Submit the application and confirm the page locks in `pending`.
+7. Log out, log in with the seeded admin, and open **Applications**.
+8. Open the provider, review the profile and signed documents, and reject with remarks.
+9. Log back in as the provider, read the feedback, change a document or profile detail, and resubmit.
+10. Approve the resubmitted application as admin.
+11. Confirm the provider sees the approved state and can no longer edit.
+12. Try opening `/admin` as a provider: the UI redirects and the API independently returns `403`.
 
 ## Roadmap
 
 1. ✅ Phase 1 – Project setup
 2. ✅ Phase 2 – Database models, JWT auth, roles, auth UI
 3. ✅ Phase 3 – Provider profile, service details, location, photo upload
-4. Document uploads, submission, admin review, approval/rejection
-5. Search, filters, pagination, dashboard statistics
-6. Testing, deployment, Postman collection, demo video
+4. ✅ Phase 4 – Verification documents, submission, admin review, approval/rejection
+5. Search, filters, pagination, richer admin dashboard statistics
+6. Deployment, Postman collection, screenshots, demo video, final documentation
 
-## Security Notes
+## Security and Production Notes
 
 - Never commit `.env` files; `.env.example` is the template.
 - The admin seed is a CLI script, not an API endpoint.
@@ -268,5 +349,7 @@ The production build passes with `npm run build`.
 - JWTs are stored in `localStorage` for this assignment. A production hardening step is an `httpOnly` cookie to reduce XSS token theft risk.
 - Uploads are limited by MIME type and size, stored in memory, and streamed to Cloudinary.
 - Only Cloudinary metadata is stored in MongoDB, not file bytes.
-- The previous profile photo is deleted after a successful replacement.
+- Verification documents are private assets; the API signs short-lived URLs only on authorized reads.
+- A provider can read only their own profile and documents through provider routes; admin routes are separately role-guarded.
 - Backend validation is authoritative; client validation is only for fast feedback.
+- The admin application list is intentionally capped at 100 records until pagination is implemented.

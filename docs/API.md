@@ -1,8 +1,8 @@
-# API Documentation — Phase 3
+# API Documentation — Phases 1–4
 
 Base URL (development): `http://localhost:5050/api`
 
-All responses are JSON except Cloudinary image files themselves.
+All responses are JSON except the Cloudinary files themselves. Protected routes require a bearer token.
 
 ## Response Format
 
@@ -11,7 +11,7 @@ Success:
 ```json
 {
   "success": true,
-  "message": "Login successful",
+  "message": "Application submitted for review",
   "data": {}
 }
 ```
@@ -32,8 +32,56 @@ Failure:
 
 Protected routes require:
 
+```http
+Authorization: Bearer <jwt>
 ```
-Authorization: Bearer <token>
+
+JWTs contain `{ id, role }` and expire after 7 days. The backend reloads the user on every protected request, so a deleted account immediately loses access.
+
+## Roles
+
+| Role | Access |
+|---|---|
+| `provider` | Provider profile, own documents, submission, own status |
+| `admin` | Read-only review queue, application details, approval/rejection |
+
+Public registration always creates a `provider`. Admin accounts are created only by the CLI seed script.
+
+## Application Statuses
+
+| Status | Meaning | Editable by provider |
+|---|---|---|
+| `draft` | Not submitted yet | Yes |
+| `pending` | Submitted and awaiting admin review | No |
+| `approved` | Verified and locked | No |
+| `rejected` | Needs changes; remarks supplied | Yes |
+
+```
+draft ──submit──> pending ──approve──> approved
+  ^                  |
+  |                  └──reject──> rejected
+  |                                  |
+  └──────────edit────────────────────┘
+```
+
+Editing a rejected application resets it to `draft`. The old rejection remarks stay visible until the next submission.
+
+---
+
+# Health
+
+## GET /health
+
+Public health check.
+
+**Success – 200**
+
+```json
+{
+  "success": true,
+  "message": "Trizen Ventures API is running",
+  "data": null
+}
 ```
 
 ---
@@ -57,9 +105,9 @@ Creates a provider account and an empty `draft` profile.
 **Rules**
 
 - `fullName`: 2–100 characters
-- `email`: valid and unique (normalized to lowercase)
+- `email`: valid and unique, normalized to lowercase
 - `password`: 8–72 characters, at least one letter and one number
-- Any `role` field is ignored. Registration always creates `provider`.
+- Any `role` field is stripped; registration always creates `provider`.
 
 **Success – 201**
 
@@ -74,7 +122,7 @@ Creates a provider account and an empty `draft` profile.
       "fullName": "Asha Sharma",
       "email": "asha@example.com",
       "role": "provider",
-      "createdAt": "2026-12-05T18:00:00.000Z"
+      "createdAt": "2026-12-06T00:00:00.000Z"
     }
   }
 }
@@ -91,7 +139,7 @@ Creates a provider account and an empty `draft` profile.
 
 ## POST /auth/login
 
-Works for both providers and admins. The database role decides the access level.
+Works for both providers and admins. The database role decides access.
 
 **Body**
 
@@ -115,7 +163,7 @@ Works for both providers and admins. The database role decides the access level.
       "fullName": "Asha Sharma",
       "email": "asha@example.com",
       "role": "provider",
-      "createdAt": "2026-12-05T18:00:00.000Z"
+      "createdAt": "2026-12-06T00:00:00.000Z"
     }
   }
 }
@@ -128,15 +176,21 @@ Works for both providers and admins. The database role decides the access level.
 | 400 | Validation failed |
 | 401 | Invalid email or password |
 
-The same 401 message is returned for an unknown email and a wrong password.
+The same error is returned for an unknown email and a wrong password.
 
 ---
 
 ## GET /auth/me
 
-Protected. Returns the authenticated user and a provider profile summary.
+Returns the current user and a short provider profile summary. Admin accounts receive `profile: null`.
 
-**Success – 200 (provider)**
+**Headers**
+
+```http
+Authorization: Bearer <jwt>
+```
+
+**Success – 200**
 
 ```json
 {
@@ -148,38 +202,40 @@ Protected. Returns the authenticated user and a provider profile summary.
       "fullName": "Asha Sharma",
       "email": "asha@example.com",
       "role": "provider",
-      "createdAt": "2026-12-05T18:00:00.000Z"
+      "createdAt": "2026-12-06T00:00:00.000Z"
     },
     "profile": {
-      "id": "<objectId>",
+      "id": "<profileObjectId>",
       "applicationStatus": "draft",
-      "completionPercent": 75,
+      "completionPercent": 88,
       "rejectionRemarks": ""
     }
   }
 }
 ```
 
-**Success – 200 (admin)**
-
-`profile` is `null` because admins do not have provider profiles.
-
 **Errors**
 
 | Status | Reason |
 |---|---|
 | 401 | Missing, invalid, or expired token |
+| 404 | User no longer exists |
 
 ---
 
-# Provider Profile
+# Provider Routes
 
-All routes below require a valid **provider** token. An admin token returns `403`.
+Every route below requires:
+
+```http
+Authorization: Bearer <provider-jwt>
+```
+
+A valid admin token receives `403`.
 
 ## GET /providers/me
 
-Returns the full profile for the authenticated provider. If the profile record is
-missing, it is created with `draft` status.
+Fetches the full provider profile.
 
 **Success – 200**
 
@@ -189,9 +245,16 @@ missing, it is created with `draft` status.
   "message": "Provider profile fetched",
   "data": {
     "profile": {
-      "id": "<objectId>",
+      "id": "<profileObjectId>",
       "phone": "+919876543210",
-      "profilePhoto": null,
+      "profilePhoto": {
+        "publicId": "trizen-ventures/profile-photos/<id>",
+        "url": "https://res.cloudinary.com/<cloud>/image/upload/...",
+        "originalName": "avatar.png",
+        "mimeType": "image/png",
+        "bytes": 24567,
+        "uploadedAt": "2026-12-06T00:00:00.000Z"
+      },
       "serviceCategories": ["Cleaning", "Home Repairs"],
       "skills": ["Deep cleaning", "Kitchen repair"],
       "experienceYears": 4,
@@ -201,32 +264,41 @@ missing, it is created with `draft` status.
         "state": "Maharashtra",
         "pincode": "400053"
       },
+      "verificationDocuments": [
+        {
+          "id": "<documentObjectId>",
+          "docType": "identity",
+          "originalName": "identity.pdf",
+          "mimeType": "application/pdf",
+          "bytes": 54321,
+          "uploadedAt": "2026-12-06T00:00:00.000Z",
+          "url": "<short-lived signed Cloudinary URL>"
+        }
+      ],
+      "documentCount": 1,
+      "hasIdentityDocument": true,
       "applicationStatus": "draft",
       "rejectionRemarks": "",
-      "completionPercent": 75,
+      "completionPercent": 100,
       "submittedAt": null,
       "reviewedAt": null,
       "canEdit": true,
-      "createdAt": "2026-12-05T18:00:00.000Z",
-      "updatedAt": "2026-12-05T18:05:00.000Z"
+      "canSubmit": true,
+      "submitBlockers": [],
+      "createdAt": "2026-12-06T00:00:00.000Z",
+      "updatedAt": "2026-12-06T00:00:00.000Z"
     }
   }
 }
 ```
 
-**Errors**
-
-| Status | Reason |
-|---|---|
-| 401 | Missing, invalid, or expired token |
-| 403 | Authenticated user is not a provider |
+`verificationDocuments[].url` is generated on each authorized read and expires after 15 minutes. No persistent document URL is stored in MongoDB.
 
 ---
 
 ## PUT /providers/profile
 
-Updates all profile detail fields. The request must contain the complete profile
-payload; this endpoint is not a partial patch.
+Updates profile details. The provider must be in `draft` or `rejected`.
 
 **Body**
 
@@ -245,94 +317,398 @@ payload; this endpoint is not a partial patch.
 }
 ```
 
-**Rules**
+**Validation**
 
-| Field | Rule |
-|---|---|
-| `phone` | Optional country code + 8–15 digits, e.g. `+919876543210` |
-| `serviceCategories` | 1–5 unique values from the fixed category list |
-| `skills` | 1–20 unique strings, each 2–50 characters |
-| `experienceYears` | Number from 0 to 60 |
-| `serviceLocation.city` | 2–60 characters |
-| `serviceLocation.area` | 2–100 characters |
-| `serviceLocation.state` | 2–60 characters |
-| `serviceLocation.pincode` | Exactly 6 digits |
+- `phone`: optional `+`, then 8–15 digits
+- `serviceCategories`: 1–5 unique values from the supported list
+- `skills`: 1–20 unique strings, each 2–50 characters
+- `experienceYears`: 0–60
+- `city`: 2–60 characters
+- `area`: 2–100 characters
+- `state`: 2–60 characters
+- `pincode`: exactly 6 digits
 
-Allowed service categories:
+Supported categories:
 
+```text
+Cleaning, Home Repairs, Beauty & Wellness, Tutoring,
+Moving & Packing, Event Services, Healthcare, Photography, Other
 ```
-Cleaning
-Home Repairs
-Beauty & Wellness
-Tutoring
-Moving & Packing
-Event Services
-Healthcare
-Photography
-Other
-```
-
-**Edit rules**
-
-- `draft` → allowed
-- `rejected` → allowed; status returns to `draft`, remarks stay visible
-- `pending` → `409`
-- `approved` → `409`
 
 **Success – 200**
 
-Returns `{ "profile": { ... } }` with the updated fields and recalculated
-`completionPercent`.
+```json
+{
+  "success": true,
+  "message": "Profile updated successfully",
+  "data": {
+    "profile": {}
+  }
+}
+```
+
+The profile object is the same shape returned by `GET /providers/me`.
 
 **Errors**
 
 | Status | Reason |
 |---|---|
 | 400 | Validation failed |
-| 401 | Missing, invalid, or expired token |
-| 403 | Authenticated user is not a provider |
-| 409 | Profile is pending or approved and cannot be edited |
+| 401 | Not authenticated |
+| 403 | Not a provider |
+| 409 | Profile is pending or approved and locked |
 
 ---
 
 ## POST /providers/photo
 
-Uploads a profile photo using `multipart/form-data`.
+Uploads or replaces the profile photo.
 
-**Form field**
+**Content-Type**
 
-| Field | Type | Rule |
-|---|---|---|
-| `photo` | File | JPG, PNG, or WebP; maximum 5 MB |
-
-The image is streamed to Cloudinary. MongoDB stores only the Cloudinary
-`publicId`, secure URL, original filename, MIME type, byte size, and upload date.
-
-**PowerShell example**
-
-```powershell
-curl.exe -X POST http://localhost:5050/api/providers/photo `
-  -H "Authorization: Bearer <provider-token>" `
-  -F "photo=@C:\path\to\photo.jpg"
+```http
+multipart/form-data
 ```
+
+**Fields**
+
+| Field | Type | Required | Rules |
+|---|---|---|---|
+| `photo` | File | Yes | JPG, PNG, or WebP; maximum 5 MB |
+
+**Success – 201**
+
+Returns the updated profile. The new photo metadata is stored in MongoDB, and the previous Cloudinary image is deleted after a successful save.
+
+**Errors**
+
+| Status | Reason |
+|---|---|
+| 400 | Missing file, wrong type, or file larger than 5 MB |
+| 409 | Profile is locked |
+| 502 | Cloudinary upload failed |
+
+---
+
+## POST /providers/documents
+
+Uploads a private verification document.
+
+**Content-Type**
+
+```http
+multipart/form-data
+```
+
+**Fields**
+
+| Field | Type | Required | Rules |
+|---|---|---|---|
+| `document` | File | Yes | JPG, PNG, WebP, or PDF; maximum 5 MB |
+| `docType` | String | Yes | `identity` or `certificate` |
+
+A profile can hold at most **10** verification documents.
 
 **Success – 201**
 
 ```json
 {
   "success": true,
-  "message": "Profile photo uploaded successfully",
+  "message": "Verification document uploaded successfully",
   "data": {
     "profile": {
-      "profilePhoto": {
-        "publicId": "trizen-ventures/profile-photos/abc123",
-        "url": "https://res.cloudinary.com/<cloud>/image/upload/...",
-        "originalName": "photo.jpg",
-        "mimeType": "image/jpeg",
-        "bytes": 48213,
-        "uploadedAt": "2026-12-05T18:10:00.000Z"
+      "documentCount": 2,
+      "hasIdentityDocument": true,
+      "completionPercent": 100,
+      "verificationDocuments": [
+        {
+          "id": "<documentObjectId>",
+          "docType": "identity",
+          "originalName": "identity.png",
+          "mimeType": "image/png",
+          "bytes": 12345,
+          "uploadedAt": "2026-12-06T00:00:00.000Z",
+          "url": "<signed URL>"
+        }
+      ]
+    }
+  }
+}
+```
+
+Documents are uploaded with Cloudinary `type: "private"`. MongoDB stores only public IDs and metadata. A failed database save deletes the new Cloudinary asset.
+
+**Errors**
+
+| Status | Reason |
+|---|---|
+| 400 | Missing file, wrong type, file too large, invalid `docType`, or 10-document limit reached |
+| 409 | Profile is locked |
+| 502 | Cloudinary upload failed |
+
+---
+
+## DELETE /providers/documents/:documentId
+
+Deletes one verification document. The provider must be in `draft` or `rejected`.
+
+**Success – 200**
+
+```json
+{
+  "success": true,
+  "message": "Verification document deleted",
+  "data": {
+    "profile": {}
+  }
+}
+```
+
+The database record is removed first, then Cloudinary cleanup is attempted. A Cloudinary cleanup failure is logged and does not restore a broken database record.
+
+**Errors**
+
+| Status | Reason |
+|---|---|
+| 400 | Invalid document id |
+| 404 | Document not found on this profile |
+| 409 | Profile is locked |
+
+---
+
+## POST /providers/submit
+
+Submits the profile for admin review.
+
+**Success – 200**
+
+```json
+{
+  "success": true,
+  "message": "Application submitted for review",
+  "data": {
+    "profile": {
+      "applicationStatus": "pending",
+      "submittedAt": "2026-12-06T00:00:00.000Z",
+      "reviewedAt": null,
+      "rejectionRemarks": "",
+      "canEdit": false,
+      "canSubmit": false,
+      "submitBlockers": [
+        "Your application is already under review."
+      ]
+    }
+  }
+}
+```
+
+**Submission prerequisites**
+
+- Status is `draft` or `rejected`
+- Completion is 100%
+- A profile photo exists
+- At least one `identity` document exists
+
+**Errors**
+
+| Status | Reason |
+|---|---|
+| 400 | One or more readiness blockers |
+| 409 | Already pending or approved |
+
+Example blocker response:
+
+```json
+{
+  "success": false,
+  "message": "Your application is not ready to submit",
+  "errors": [
+    {
+      "field": "application",
+      "message": "Upload at least one identity document."
+    }
+  ]
+}
+```
+
+---
+
+## GET /providers/status
+
+Returns status, readiness, completion, review dates, and document counts.
+
+**Success – 200**
+
+```json
+{
+  "success": true,
+  "message": "Application status fetched",
+  "data": {
+    "applicationStatus": "rejected",
+    "completionPercent": 100,
+    "rejectionRemarks": "Please upload a clearer identity document.",
+    "submittedAt": "2026-12-06T00:00:00.000Z",
+    "reviewedAt": "2026-12-06T01:00:00.000Z",
+    "canEdit": true,
+    "canSubmit": true,
+    "submitBlockers": [],
+    "documentCount": 2,
+    "hasIdentityDocument": true
+  }
+}
+```
+
+---
+
+# Admin Routes
+
+Every route below requires:
+
+```http
+Authorization: Bearer <admin-jwt>
+```
+
+A valid provider token receives `403`.
+
+## GET /admin/stats
+
+Returns counts across all provider profiles.
+
+**Success – 200**
+
+```json
+{
+  "success": true,
+  "message": "Admin statistics fetched",
+  "data": {
+    "totalProviders": 12,
+    "draft": 4,
+    "pending": 3,
+    "approved": 4,
+    "rejected": 1
+  }
+}
+```
+
+---
+
+## GET /admin/applications
+
+Lists submitted applications. Drafts are excluded.
+
+**Query parameters**
+
+| Parameter | Values | Required |
+|---|---|---|
+| `status` | `pending`, `approved`, `rejected` | No |
+
+When `status` is omitted, all submitted statuses are returned. Results are ordered with pending first, then by submission/update time. The current implementation returns at most **100** records; pagination is deferred.
+
+**Success – 200**
+
+```json
+{
+  "success": true,
+  "message": "Applications fetched",
+  "data": {
+    "applications": [
+      {
+        "id": "<profileObjectId>",
+        "applicationStatus": "pending",
+        "completionPercent": 100,
+        "submittedAt": "2026-12-06T00:00:00.000Z",
+        "reviewedAt": null,
+        "rejectionRemarks": "",
+        "user": {
+          "id": "<userObjectId>",
+          "fullName": "Asha Sharma",
+          "email": "asha@example.com",
+          "createdAt": "2026-12-06T00:00:00.000Z"
+        },
+        "profilePhoto": {
+          "url": "https://res.cloudinary.com/...",
+          "originalName": "avatar.png",
+          "bytes": 24567,
+          "uploadedAt": "2026-12-06T00:00:00.000Z"
+        },
+        "serviceCategories": ["Cleaning"],
+        "skills": ["Deep cleaning"],
+        "experienceYears": 4,
+        "serviceLocation": {
+          "city": "Mumbai",
+          "area": "Andheri",
+          "state": "Maharashtra",
+          "pincode": "400053"
+        },
+        "documentCount": 2,
+        "hasIdentityDocument": true
+      }
+    ],
+    "total": 1
+  }
+}
+```
+
+**Errors**
+
+| Status | Reason |
+|---|---|
+| 400 | Invalid status filter |
+| 401 | Not authenticated |
+| 403 | Not an admin |
+
+---
+
+## GET /admin/applications/:id
+
+Returns one submitted application with the full serialized profile, provider summary, and short-lived signed document URLs.
+
+Draft applications return `404` because they have not been submitted.
+
+**Success – 200**
+
+```json
+{
+  "success": true,
+  "message": "Application fetched",
+  "data": {
+    "application": {
+      "id": "<profileObjectId>",
+      "applicationStatus": "pending",
+      "user": {
+        "id": "<userObjectId>",
+        "fullName": "Asha Sharma",
+        "email": "asha@example.com",
+        "createdAt": "2026-12-06T00:00:00.000Z"
       },
-      "completionPercent": 88
+      "phone": "+919876543210",
+      "profilePhoto": {},
+      "serviceCategories": ["Cleaning"],
+      "skills": ["Deep cleaning"],
+      "experienceYears": 4,
+      "serviceLocation": {},
+      "verificationDocuments": [
+        {
+          "id": "<documentObjectId>",
+          "docType": "identity",
+          "originalName": "identity.pdf",
+          "mimeType": "application/pdf",
+          "bytes": 54321,
+          "uploadedAt": "2026-12-06T00:00:00.000Z",
+          "url": "<signed URL>"
+        }
+      ],
+      "documentCount": 1,
+      "hasIdentityDocument": true,
+      "completionPercent": 100,
+      "rejectionRemarks": "",
+      "submittedAt": "2026-12-06T00:00:00.000Z",
+      "reviewedAt": null,
+      "canEdit": false,
+      "canSubmit": false,
+      "submitBlockers": [
+        "Your application is already under review."
+      ]
     }
   }
 }
@@ -342,128 +718,107 @@ curl.exe -X POST http://localhost:5050/api/providers/photo `
 
 | Status | Reason |
 |---|---|
-| 400 | No file, unsupported type, or file larger than 5 MB |
-| 401 | Missing, invalid, or expired token |
-| 403 | Authenticated user is not a provider |
-| 409 | Profile is pending or approved and cannot be edited |
-| 502 | Cloudinary rejected the upload |
-
-A failed Cloudinary upload does **not** modify the profile. The previous photo is
-kept until a replacement succeeds.
-
-**Cloudinary permission note**
-
-If uploads return `502` and the server log says:
-
-```
-403 Request forbidden due to missing permissions (actions=["create"])
-```
-
-the Cloudinary API key is read-only. Generate a key with upload/create
-permission in the Cloudinary Console and update `server/.env`.
+| 400 | Invalid application id |
+| 404 | Application not found or still a draft |
+| 403 | Not an admin |
 
 ---
 
-## GET /providers/status
+## PATCH /admin/applications/:id/review
 
-Returns a compact status summary used by the application status page.
+Approves or rejects a pending application.
+
+**Body — approval**
+
+```json
+{
+  "decision": "approved"
+}
+```
+
+**Body — rejection**
+
+```json
+{
+  "decision": "rejected",
+  "remarks": "Please upload a clearer identity document for verification."
+}
+```
+
+**Rules**
+
+- Only `pending` applications can be reviewed.
+- `decision` must be `approved` or `rejected`.
+- Rejection requires remarks of 1–1000 characters.
+- Approval remarks are optional and are not stored.
+- On rejection, remarks are saved and shown to the provider.
+- Resubmission clears the previous remarks and review dates.
 
 **Success – 200**
 
 ```json
 {
   "success": true,
-  "message": "Application status fetched",
+  "message": "Application rejected",
   "data": {
-    "applicationStatus": "draft",
-    "completionPercent": 75,
-    "rejectionRemarks": "",
-    "submittedAt": null,
-    "reviewedAt": null,
-    "canEdit": true
+    "application": {
+      "applicationStatus": "rejected",
+      "rejectionRemarks": "Please upload a clearer identity document for verification.",
+      "reviewedAt": "2026-12-06T01:00:00.000Z"
+    }
   }
 }
 ```
+
+The full application object is returned in the real response.
 
 **Errors**
 
 | Status | Reason |
 |---|---|
-| 401 | Missing, invalid, or expired token |
-| 403 | Authenticated user is not a provider |
+| 400 | Validation failed, including missing rejection remarks |
+| 404 | Application not found |
+| 409 | Application is not pending |
+| 403 | Not an admin |
 
 ---
 
-# Status Codes Used
+# Completion and Readiness
 
-| Code | Meaning |
+The completion percentage uses eight checks:
+
+| Check | Weight |
+|---|---|
+| Phone number | 12.5% |
+| Service categories | 12.5% |
+| Skills | 12.5% |
+| Experience | 12.5% |
+| City | 12.5% |
+| Area | 12.5% |
+| Profile photo | 12.5% |
+| At least one identity document | 12.5% |
+
+A profile can be submitted only when completion is 100%, a profile photo exists, and an identity document exists. Certificates are optional but are visible to the admin during review.
+
+# Document Privacy
+
+- Verification documents are uploaded to Cloudinary as private assets.
+- MongoDB stores only public IDs and metadata; no durable document URL is stored.
+- The API signs URLs only when the provider or an admin reads an authorized profile.
+- Signed URLs expire after 15 minutes.
+- PDFs use Cloudinary's signed private-download URL because direct private PDF delivery is disabled for this account.
+- Profile photos remain public image assets.
+
+# Error Status Summary
+
+| Status | Meaning |
 |---|---|
 | 200 | Success |
 | 201 | Resource created |
-| 400 | Validation, malformed request, or bad upload |
-| 401 | Not authenticated / invalid credentials |
-| 403 | Authenticated but not allowed (role failure) |
-| 404 | Route or resource not found |
-| 409 | Duplicate resource or profile locked by review status |
+| 400 | Validation, upload, or readiness failure |
+| 401 | Missing, invalid, or expired authentication |
+| 403 | Authenticated but wrong role |
+| 404 | Resource not found, or draft hidden from admin detail |
+| 409 | State conflict, such as an edit lock or reviewing a non-pending application |
 | 500 | Unexpected server error |
-| 502 | Upstream storage provider rejected the request |
-
----
-
-# Role Matrix (current)
-
-| Action | Provider | Admin | Anonymous |
-|---|---|---|---|
-| Register | ✅ | ❌ (not public) | ✅ |
-| Login | ✅ | ✅ | ✅ |
-| `GET /auth/me` | ✅ | ✅ | ❌ |
-| `GET /providers/me` | ✅ | ❌ | ❌ |
-| `PUT /providers/profile` | ✅ | ❌ | ❌ |
-| `POST /providers/photo` | ✅ | ❌ | ❌ |
-| `GET /providers/status` | ✅ | ❌ | ❌ |
-| Admin-only routes | ❌ | ✅ | ❌ |
-
-Admin provider-management endpoints arrive in Phase 4 and will use
-`protect` + `authorize("admin")`.
-
----
-
-# PowerShell Test Examples
-
-```powershell
-# Health
-curl.exe http://localhost:5050/api/health
-
-# Register
-curl.exe -X POST http://localhost:5050/api/auth/register `
-  -H "Content-Type: application/json" `
-  -d '{\"fullName\":\"Asha Sharma\",\"email\":\"asha@example.com\",\"password\":\"Password123\"}'
-
-# Login
-curl.exe -X POST http://localhost:5050/api/auth/login `
-  -H "Content-Type: application/json" `
-  -d '{\"email\":\"asha@example.com\",\"password\":\"Password123\"}'
-
-# Current user (replace the token)
-curl.exe http://localhost:5050/api/auth/me `
-  -H "Authorization: Bearer <token>"
-
-# Fetch provider profile
-curl.exe http://localhost:5050/api/providers/me `
-  -H "Authorization: Bearer <provider-token>"
-
-# Update provider profile
-curl.exe -X PUT http://localhost:5050/api/providers/profile `
-  -H "Content-Type: application/json" `
-  -H "Authorization: Bearer <provider-token>" `
-  -d '{\"phone\":\"+919876543210\",\"serviceCategories\":[\"Cleaning\"],\"skills\":[\"Deep cleaning\"],\"experienceYears\":4,\"serviceLocation\":{\"city\":\"Mumbai\",\"area\":\"Andheri\",\"state\":\"Maharashtra\",\"pincode\":\"400053\"}}'
-
-# Upload a profile photo
-curl.exe -X POST http://localhost:5050/api/providers/photo `
-  -H "Authorization: Bearer <provider-token>" `
-  -F "photo=@C:\path\to\photo.jpg"
-
-# Application status
-curl.exe http://localhost:5050/api/providers/status `
-  -H "Authorization: Bearer <provider-token>"
-```
+| 502 | Cloudinary upload failure |
