@@ -1,20 +1,36 @@
-function App() {
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { AuthProvider } from "./context/AuthContext";
+import ProtectedRoute from "./components/ProtectedRoute";
+import LoginPage from "./pages/LoginPage";
+import RegisterPage from "./pages/RegisterPage";
+import ProviderDashboardPage from "./pages/ProviderDashboardPage";
+import AdminDashboardPage from "./pages/AdminDashboardPage";
+import RoleHomeRedirect from "./pages/RoleHomeRedirect";
+import NotFoundPage from "./pages/NotFoundPage";
+import { ROLES } from "./utils/constants";
+
+export default function App() {
   return (
-    <main className="min-h-screen flex items-center justify-center px-6">
-      <div className="max-w-xl w-full rounded-2xl bg-white shadow-sm border border-slate-200 p-8 text-center">
-        <p className="text-sm font-medium text-emerald-700 bg-emerald-50 inline-block px-3 py-1 rounded-full mb-4">
-          Phase 1 Setup Complete
-        </p>
-        <h1 className="text-3xl font-semibold text-slate-900 mb-3">
-          Trizen Ventures
-        </h1>
-        <p className="text-slate-600">
-          Service Provider Onboarding Portal frontend is running. We will build the
-          real features in the next phases.
-        </p>
-      </div>
-    </main>
+    <BrowserRouter>
+      <AuthProvider>
+        <Routes>
+          <Route path="/" element={<RoleHomeRedirect />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+
+          {/* Provider-only routes */}
+          <Route element={<ProtectedRoute allowedRoles={[ROLES.PROVIDER]} />}>
+            <Route path="/dashboard" element={<ProviderDashboardPage />} />
+          </Route>
+
+          {/* Admin-only routes */}
+          <Route element={<ProtectedRoute allowedRoles={[ROLES.ADMIN]} />}>
+            <Route path="/admin" element={<AdminDashboardPage />} />
+          </Route>
+
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
   );
 }
-
-export default App;

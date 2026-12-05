@@ -1,13 +1,14 @@
 import express from "express";
 import cors from "cors";
+import authRoutes from "./routes/auth.routes.js";
+import { notFound, errorHandler } from "./middleware/error.js";
 
 const app = express();
 
-// Middleware: reads JSON from incoming requests and puts it on req.body
+// Reads JSON request bodies into req.body
 app.use(express.json());
 
-// Middleware: allows our React frontend (different port) to call this API.
-// credentials: true lets cookies/auth headers be sent if we need them later.
+// Allows the React app to call this API.
 app.use(
   cors({
     origin: process.env.FRONTEND_URL || "http://localhost:5173",
@@ -15,12 +16,21 @@ app.use(
   })
 );
 
-// Health check route - a simple "is the server alive?" endpoint.
-app.get("/api/health", (req, res) => {
+// Health check - a simple "is the server alive?" endpoint.
+app.get("/api/health", (_req, res) => {
   res.status(200).json({
     success: true,
     message: "Trizen Ventures API is running",
+    data: null,
   });
 });
+
+// Feature routes
+app.use("/api/auth", authRoutes);
+
+// 404 for unknown routes, then the central error handler.
+// These must be registered after all other routes.
+app.use(notFound);
+app.use(errorHandler);
 
 export default app;
