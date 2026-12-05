@@ -230,5 +230,14 @@ export const getStats = async () => {
     stats.totalProviders += item.count;
   });
 
-  return stats;
+  const reviewed = stats.approved + stats.rejected;
+  const submitted = stats.pending + reviewed;
+
+  return {
+    ...stats,
+    submitted,
+    reviewed,
+    approvalRate:
+      reviewed === 0 ? null : Math.round((stats.approved / reviewed) * 100),
+  };
 };

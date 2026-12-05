@@ -152,15 +152,52 @@ export default function AdminDashboardPage() {
 
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-sm font-semibold text-slate-900">
-            Admin access verified
+            Submission health
           </h2>
           <p className="mt-1 text-sm text-slate-600">
-            Signed in as <span className="font-medium">{user?.email}</span>.
+            A live view of the provider review funnel.
           </p>
-          <p className="mt-3 text-sm text-slate-600">
-            Every admin endpoint is protected by authentication and the
-            server-side `admin` role check. These totals come from live
-            applications.
+
+          <dl className="mt-5 grid grid-cols-2 gap-3">
+            <div className="rounded-xl bg-slate-50 p-3">
+              <dt className="text-xs font-medium text-slate-500">Submitted</dt>
+              <dd className="mt-1 text-2xl font-semibold text-slate-900">
+                {loading ? "—" : stats?.submitted ?? 0}
+              </dd>
+            </div>
+            <div className="rounded-xl bg-slate-50 p-3">
+              <dt className="text-xs font-medium text-slate-500">Reviewed</dt>
+              <dd className="mt-1 text-2xl font-semibold text-slate-900">
+                {loading ? "—" : stats?.reviewed ?? 0}
+              </dd>
+            </div>
+            <div className="rounded-xl bg-slate-50 p-3">
+              <dt className="text-xs font-medium text-slate-500">Drafts</dt>
+              <dd className="mt-1 text-2xl font-semibold text-slate-900">
+                {loading ? "—" : stats?.draft ?? 0}
+              </dd>
+            </div>
+            <div className="rounded-xl bg-slate-50 p-3">
+              <dt className="text-xs font-medium text-slate-500">
+                Approval rate
+              </dt>
+              <dd className="mt-1 text-2xl font-semibold text-slate-900">
+                {loading
+                  ? "—"
+                  : stats?.approvalRate == null
+                    ? "—"
+                    : `${stats.approvalRate}%`}
+              </dd>
+            </div>
+          </dl>
+
+          <p className="mt-4 text-xs leading-relaxed text-slate-500">
+            Approval rate is approved applications divided by reviewed
+            applications. Drafts are still being prepared by providers and do
+            not appear in the admin queue.
+          </p>
+          <p className="mt-3 text-xs text-slate-400">
+            Signed in as <span className="font-medium">{user?.email}</span>
           </p>
           <Link
             to="/admin/applications"
