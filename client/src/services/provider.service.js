@@ -19,6 +19,26 @@ export const uploadMyProfilePhoto = async (file) => {
   return response.data.data.profile;
 };
 
+export const uploadVerificationDocument = async (file, docType) => {
+  const formData = new FormData();
+  formData.append("document", file);
+  formData.append("docType", docType);
+
+  // Do not set Content-Type manually. The browser adds the multipart boundary.
+  const response = await api.post("/providers/documents", formData);
+  return response.data.data.profile;
+};
+
+export const deleteVerificationDocument = async (documentId) => {
+  const response = await api.delete(`/providers/documents/${documentId}`);
+  return response.data.data.profile;
+};
+
+export const submitApplication = async () => {
+  const response = await api.post("/providers/submit");
+  return response.data.data.profile;
+};
+
 export const getApplicationStatus = async () => {
   const response = await api.get("/providers/status");
   return response.data.data;

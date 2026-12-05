@@ -3,14 +3,14 @@ import { NavLink, useNavigate } from "react-router-dom";
 import { LogOut, Menu, ShieldCheck, X } from "lucide-react";
 import useAuth from "../hooks/useAuth";
 
-// Shared authenticated shell. Phase 3 and 4 will add more nav items.
+// Shared authenticated shell for provider and admin routes.
 export default function DashboardLayout({
   title,
   subtitle,
   navItems = [],
   children,
 }) {
-  const { user, logout } = useAuth();
+  const { user, logout, isAdmin } = useAuth();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -27,7 +27,9 @@ export default function DashboardLayout({
         </span>
         <div>
           <p className="text-sm font-semibold text-white">Trizen Ventures</p>
-          <p className="text-[11px] text-slate-400">Provider Portal</p>
+          <p className="text-[11px] text-slate-400">
+            {isAdmin ? "Admin Portal" : "Provider Portal"}
+          </p>
         </div>
       </div>
 

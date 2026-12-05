@@ -20,7 +20,7 @@ const statusContent = {
   [APPLICATION_STATUS.DRAFT]: {
     title: "Your application is still a draft",
     description:
-      "Complete your profile details. Verification documents and submission are the next onboarding step.",
+      "Complete your profile, upload an identity document, and submit your application for admin review.",
     Icon: Clock3,
     color: "text-slate-600 bg-slate-100",
   },
@@ -86,33 +86,38 @@ export default function ApplicationStatusPage() {
     ? statusContent[status.applicationStatus] || statusContent[APPLICATION_STATUS.DRAFT]
     : null;
 
+  const decided = status
+    ? [APPLICATION_STATUS.APPROVED, APPLICATION_STATUS.REJECTED].includes(
+        status.applicationStatus
+      )
+    : false;
+
   const steps = status
     ? [
         {
           label: "Profile setup",
           description: "Add your service details, location, and photo.",
-          done:
-            status.applicationStatus !== APPLICATION_STATUS.DRAFT ||
-            status.completionPercent > 0,
-          active: status.applicationStatus === APPLICATION_STATUS.DRAFT,
+          done: status.completionPercent >= 88,
+          active: status.canEdit && status.completionPercent < 88,
+        },
+        {
+          label: "Documents and submission",
+          description:
+            "Upload an identity document, then submit the application for review.",
+          done: status.hasIdentityDocument,
+          active: status.canEdit,
         },
         {
           label: "Admin review",
           description: "An admin checks your profile and documents.",
-          done: [APPLICATION_STATUS.APPROVED, APPLICATION_STATUS.REJECTED].includes(
-            status.applicationStatus
-          ),
+          done: decided,
           active: status.applicationStatus === APPLICATION_STATUS.PENDING,
         },
         {
           label: "Decision",
           description: "Your application is approved or returned with feedback.",
-          done: [APPLICATION_STATUS.APPROVED, APPLICATION_STATUS.REJECTED].includes(
-            status.applicationStatus
-          ),
-          active: [APPLICATION_STATUS.APPROVED, APPLICATION_STATUS.REJECTED].includes(
-            status.applicationStatus
-          ),
+          done: decided,
+          active: decided,
         },
       ]
     : [];
@@ -188,9 +193,19 @@ export default function ApplicationStatusPage() {
               </Alert>
             )}
 
+            {status.canSubmit && (
+              <Alert variant="success" className="mt-5">
+                Your profile and identity document are ready. Open Documents to
+                submit for review.
+              </Alert>
+            )}
+
             <div className="mt-6 flex flex-wrap gap-3">
               <Button as={Link} to="/profile" variant="primary">
                 {status.canEdit ? "Update my profile" : "View my profile"}
+              </Button>
+              <Button as={Link} to="/documents" variant="secondary">
+                {status.canEdit ? "Manage documents" : "View documents"}
               </Button>
               <Link
                 to="/dashboard"
@@ -224,9 +239,17 @@ export default function ApplicationStatusPage() {
                 Documents
               </p>
               <p className="mt-1 text-xs text-slate-600">
-                Verification documents are required before you can submit for
-                review. Document upload is the next onboarding step.
+                {status.documentCount} document
+                {status.documentCount === 1 ? "" : "s"} uploaded. Identity
+                document {status.hasIdentityDocument ? "uploaded" : "required"};
+                certificates are optional.
               </p>
+              <Link
+                to="/documents"
+                className="mt-2 inline-flex text-xs font-semibold text-emerald-700 hover:underline"
+              >
+                {status.canEdit ? "Upload or manage documents" : "View documents"}
+              </Link>
             </div>
           </section>
 
@@ -236,7 +259,7 @@ export default function ApplicationStatusPage() {
               Onboarding journey
             </h2>
 
-            <ol className="mt-5 grid gap-4 md:grid-cols-3">
+            <ol className="mt-5 grid gap-4 md:grid-cols-4">
               {steps.map((step, index) => (
                 <li
                   key={step.label}

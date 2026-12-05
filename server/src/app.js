@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import authRoutes from "./routes/auth.routes.js";
 import providerRoutes from "./routes/provider.routes.js";
+import adminRoutes from "./routes/admin.routes.js";
 import { notFound, errorHandler } from "./middleware/error.js";
 
 const app = express();
@@ -29,6 +30,7 @@ app.get("/api/health", (_req, res) => {
 // Feature routes
 app.use("/api/auth", authRoutes);
 app.use("/api/providers", providerRoutes);
+app.use("/api/admin", adminRoutes);
 
 // 404 for unknown routes, then the central error handler.
 // These must be registered after all other routes.

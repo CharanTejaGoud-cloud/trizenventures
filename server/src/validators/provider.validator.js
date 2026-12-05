@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { SERVICE_CATEGORIES } from "../utils/constants.js";
+import { DOCUMENT_TYPES, SERVICE_CATEGORIES } from "../utils/constants.js";
 
 const isUnique = (values) => {
   const normalized = values.map((value) => value.toLowerCase());
@@ -57,4 +57,10 @@ export const updateProfileSchema = z.object({
     .min(0, "Experience cannot be negative")
     .max(60, "Experience cannot exceed 60 years"),
   serviceLocation: locationSchema,
+});
+
+export const uploadDocumentSchema = z.object({
+  docType: z.enum(DOCUMENT_TYPES, {
+    error: "Choose an identity or certificate document",
+  }),
 });

@@ -18,11 +18,15 @@ export const fileMetaSchema = new Schema(
 );
 
 // Verification documents need a category so admins know what they are viewing.
+// The URL is not stored: private Cloudinary assets receive a short-lived signed
+// URL only when an authorised provider or admin requests the document.
 export const verificationDocumentSchema = new Schema(
   {
     docType: { type: String, enum: DOCUMENT_TYPES, required: true },
     publicId: { type: String, required: true },
-    url: { type: String, required: true },
+    resourceType: { type: String, default: "image" },
+    format: { type: String, default: "" },
+    url: { type: String, default: "" },
     originalName: { type: String, default: "" },
     mimeType: { type: String, default: "" },
     bytes: { type: Number, default: 0 },

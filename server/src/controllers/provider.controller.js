@@ -33,6 +33,41 @@ export const uploadPhoto = asyncHandler(async (req, res) => {
   });
 });
 
+export const uploadDocument = asyncHandler(async (req, res) => {
+  const profile = await providerService.saveVerificationDocument(
+    req.user.id,
+    req.file,
+    req.body.docType
+  );
+
+  return sendSuccess(res, {
+    statusCode: 201,
+    message: "Verification document uploaded successfully",
+    data: { profile },
+  });
+});
+
+export const deleteDocument = asyncHandler(async (req, res) => {
+  const profile = await providerService.deleteVerificationDocument(
+    req.user.id,
+    req.params.documentId
+  );
+
+  return sendSuccess(res, {
+    message: "Verification document deleted",
+    data: { profile },
+  });
+});
+
+export const submitApplication = asyncHandler(async (req, res) => {
+  const profile = await providerService.submitApplication(req.user.id);
+
+  return sendSuccess(res, {
+    message: "Application submitted for review",
+    data: { profile },
+  });
+});
+
 export const getStatus = asyncHandler(async (req, res) => {
   const status = await providerService.getApplicationStatus(req.user.id);
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { BriefcaseBusiness, LockKeyhole, MapPin, Phone, Save } from "lucide-react";
@@ -182,7 +183,13 @@ export default function ProfilePage() {
               />
             </div>
             <p className="mt-2 text-xs text-slate-500">
-              Verification documents are required to reach 100%.
+              Verification documents are required to reach 100%.{" "}
+              <Link
+                to="/documents"
+                className="font-semibold text-emerald-700 hover:underline"
+              >
+                Manage documents
+              </Link>
             </p>
 
             {locked && (

@@ -3,6 +3,7 @@ import {
   ArrowRight,
   BadgeCheck,
   ClipboardCheck,
+  FileText,
   Mail,
   UserRound,
 } from "lucide-react";
@@ -96,13 +97,23 @@ export default function ProviderDashboardPage() {
                 </Alert>
               )}
 
-              {status === APPLICATION_STATUS.DRAFT && !profile.rejectionRemarks && (
-                <Alert variant="info" className="mt-5">
-                  Complete your profile details to prepare for review.
-                  Verification documents and submission are the next onboarding
-                  step.
-                </Alert>
-              )}
+              {status === APPLICATION_STATUS.DRAFT &&
+                !profile.rejectionRemarks &&
+                percent === 100 && (
+                  <Alert variant="success" className="mt-5">
+                    Your profile and identity document are complete. Open
+                    Documents to submit for admin review.
+                  </Alert>
+                )}
+
+              {status === APPLICATION_STATUS.DRAFT &&
+                !profile.rejectionRemarks &&
+                percent < 100 && (
+                  <Alert variant="info" className="mt-5">
+                    Complete your profile, upload a profile photo and identity
+                    document, then submit for review.
+                  </Alert>
+                )}
             </>
           )}
         </section>
@@ -144,7 +155,7 @@ export default function ProviderDashboardPage() {
       </div>
 
       {/* Quick actions */}
-      <div className="mt-6 grid gap-4 md:grid-cols-2">
+      <div className="mt-6 grid gap-4 md:grid-cols-3">
         <Link
           to="/profile"
           className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-emerald-300 hover:shadow"
@@ -168,6 +179,33 @@ export default function ProviderDashboardPage() {
           </div>
           <p className="mt-4 text-xs font-medium text-emerald-700">
             {percent}% complete · Edit profile
+          </p>
+        </Link>
+
+        <Link
+          to="/documents"
+          className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-emerald-300 hover:shadow"
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <span className="inline-flex rounded-lg bg-violet-50 p-2 text-violet-700">
+                <FileText className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <h2 className="mt-4 text-sm font-semibold text-slate-900">
+                Documents and submission
+              </h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Upload your identity document, add certificates, and submit for
+                review.
+              </p>
+            </div>
+            <ArrowRight
+              className="mt-1 h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-emerald-600"
+              aria-hidden="true"
+            />
+          </div>
+          <p className="mt-4 text-xs font-medium text-violet-700">
+            Manage verification documents
           </p>
         </Link>
 

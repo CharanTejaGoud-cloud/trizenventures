@@ -56,7 +56,7 @@ export const errorHandler = (err, _req, res, _next) => {
     statusCode = 400;
     message =
       err.code === "LIMIT_FILE_SIZE"
-        ? "Image is too large. Maximum size is 5 MB"
+        ? `${err.field === "document" ? "Document" : "Image"} is too large. Maximum size is 5 MB`
         : err.message;
   }
 

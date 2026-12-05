@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import {
   APPLICATION_STATUS,
+  IDENTITY_DOCUMENT_TYPE,
   SERVICE_CATEGORIES,
 } from "../utils/constants.js";
 import {
@@ -103,7 +104,9 @@ providerProfileSchema.methods.getCompletionPercent = function () {
     Boolean(this.serviceLocation?.city),
     Boolean(this.serviceLocation?.area),
     Boolean(this.profilePhoto?.publicId),
-    this.verificationDocuments.length > 0,
+    this.verificationDocuments.some(
+      (document) => document.docType === IDENTITY_DOCUMENT_TYPE
+    ),
   ];
 
   const completed = checks.filter(Boolean).length;

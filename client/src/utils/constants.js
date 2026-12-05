@@ -12,6 +12,29 @@ export const APPLICATION_STATUS = {
   REJECTED: "rejected",
 };
 
+export const DOCUMENT_TYPES = {
+  IDENTITY: "identity",
+  CERTIFICATE: "certificate",
+};
+
+export const DOCUMENT_TYPE_OPTIONS = [
+  { value: DOCUMENT_TYPES.IDENTITY, label: "Identity document" },
+  { value: DOCUMENT_TYPES.CERTIFICATE, label: "Certificate" },
+];
+
+export const DOCUMENT_TYPE_LABELS = {
+  [DOCUMENT_TYPES.IDENTITY]: "Identity document",
+  [DOCUMENT_TYPES.CERTIFICATE]: "Certificate",
+};
+
+export const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
+export const ALLOWED_DOCUMENT_MIME_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "application/pdf",
+];
+
 export const SERVICE_CATEGORIES = [
   "Cleaning",
   "Home Repairs",
