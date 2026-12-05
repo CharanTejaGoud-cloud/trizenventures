@@ -2,7 +2,7 @@
 
 A MERN stack application where service providers register, complete their profile, upload verification documents, and submit their application for admin review. Admins can review, approve, or reject applications.
 
-> Status: **Phases 1–2 complete. Phase 3 is implemented and verified except for the live Cloudinary upload, which needs an API key with upload/create permission.** See [Cloudinary upload troubleshooting](#cloudinary-upload-troubleshooting).
+> Status: **Phases 1–3 complete.** Project setup, authentication, role authorization, provider profile editing, application status, and Cloudinary photo uploads are working against MongoDB Atlas.
 
 ## Tech Stack
 
@@ -207,18 +207,24 @@ Only `draft`/`rejected` profiles may be edited; only `pending` applications may 
 
 ### Phase 3 API verification
 
-- **33/33** integration checks passed against MongoDB Atlas:
+- **33/33** profile and authorization integration checks passed against MongoDB Atlas:
   - registration and empty profile
   - profile updates and persistence
   - duplicate category and skill rejection
   - unknown category, invalid phone, and invalid pincode rejection
   - completion percentage math
   - file type and 5 MB limit rejection
-  - graceful failure when Cloudinary rejects the upload (profile remains unchanged)
   - status endpoint and `canEdit`
   - pending profile lock (409)
   - rejected → draft edit behavior with remarks preserved
   - anonymous, provider, and admin role enforcement
+- **20/20** live Cloudinary photo checks passed:
+  - successful upload and metadata persistence
+  - completion rising from 75% to 88%
+  - replacement upload
+  - old Cloudinary asset deletion
+  - pending-state upload lock (409)
+- **Browser upload flow verified:** file preview → upload → Cloudinary URL → database metadata → 88% completion, with no browser errors.
 
 ### Phase 3 UI verification
 
@@ -248,7 +254,7 @@ The production build passes with `npm run build`.
 
 1. ✅ Phase 1 – Project setup
 2. ✅ Phase 2 – Database models, JWT auth, roles, auth UI
-3. 🟡 Phase 3 – Provider profile, service details, location, photo upload (live upload pending Cloudinary key permission)
+3. ✅ Phase 3 – Provider profile, service details, location, photo upload
 4. Document uploads, submission, admin review, approval/rejection
 5. Search, filters, pagination, dashboard statistics
 6. Testing, deployment, Postman collection, demo video
