@@ -1,8 +1,10 @@
-# API Documentation — Phases 1–4
+# API Documentation
 
 Base URL (development): `http://localhost:5050/api`
 
 All responses are JSON except the Cloudinary files themselves. Protected routes require a bearer token.
+
+A Postman collection with environment variables, automatic token capture, file fixtures, and negative tests is available in [`docs/postman/`](postman/README.md).
 
 ## Response Format
 

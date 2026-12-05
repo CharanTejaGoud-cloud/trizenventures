@@ -1,0 +1,1309 @@
+{
+  "info": {
+    "_postman_id": "6b4f2b0e-8e31-4c2e-9a55-trizen000001",
+    "name": "Trizen Ventures - Service Provider Onboarding API",
+    "description": "Complete Postman collection for the Trizen Ventures MERN onboarding portal.\n\nSetup:\n1. Import this collection and Trizen-Ventures.postman_environment.json.\n2. Select the imported environment.\n3. Set BASE_URL, PROVIDER_EMAIL, PROVIDER_PASSWORD, ADMIN_EMAIL, and ADMIN_PASSWORD locally. Never commit real credentials.\n4. For file uploads, choose the sample files in docs/postman/fixtures/ in Postman before sending.\n5. Run folders in order for the full reject -> revise -> resubmit -> approve workflow. Tokens are captured automatically.\n\nThis collection contains placeholders only, not real passwords, tokens, or secrets.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "00 - Health",
+      "description": "Basic API availability check.",
+      "item": [
+        {
+          "name": "Health check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"API reports success\", () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{BASE_URL}}/health",
+            "description": "Returns 200 when the Express API is running."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "01 - Authentication",
+      "description": "Registration, provider/admin login, and current-user checks. Login scripts capture bearer tokens automatically.",
+      "item": [
+        {
+          "name": "Register provider",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Registered role is provider\", () => {",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.user.role).to.eql('provider');",
+                  "});",
+                  "const data = pm.response.json().data;",
+                  "pm.environment.set(\"PROVIDER_TOKEN\", data.token);",
+                  "pm.environment.set(\"PROVIDER_ID\", data.user.id);",
+                  "pm.environment.set(\"PROVIDER_NAME\", data.user.fullName);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Postman Demo Provider\",\n  \"email\": \"{{PROVIDER_EMAIL}}\",\n  \"password\": \"{{PROVIDER_PASSWORD}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{BASE_URL}}/auth/register",
+            "description": "Creates a provider account. The public API never accepts an admin role. Use a fresh provider email for a clean full run."
+          },
+          "response": []
+        },
+        {
+          "name": "Provider login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Role is provider\", () => {",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.user.role).to.eql('provider');",
+                  "});",
+                  "const data = pm.response.json().data;",
+                  "pm.environment.set(\"PROVIDER_TOKEN\", data.token);",
+                  "pm.environment.set(\"PROVIDER_ID\", data.user.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{PROVIDER_EMAIL}}\",\n  \"password\": \"{{PROVIDER_PASSWORD}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{BASE_URL}}/auth/login",
+            "description": "Logs in an existing provider and captures PROVIDER_TOKEN and PROVIDER_ID."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Role is admin\", () => {",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.user.role).to.eql('admin');",
+                  "});",
+                  "const data = pm.response.json().data;",
+                  "pm.environment.set(\"ADMIN_TOKEN\", data.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{ADMIN_EMAIL}}\",\n  \"password\": \"{{ADMIN_PASSWORD}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{BASE_URL}}/auth/login",
+            "description": "Logs in the seeded admin and captures ADMIN_TOKEN. Admin accounts cannot be created through the public API."
+          },
+          "response": []
+        },
+        {
+          "name": "Get current provider",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Current user is the provider\", () => {",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.user.role).to.eql('provider');",
+                  "});",
+                  "pm.test(\"Password material is not exposed\", () => {",
+                  "  pm.expect(pm.response.text()).to.not.include('passwordHash');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{PROVIDER_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{BASE_URL}}/auth/me",
+            "description": "Verifies the provider token and returns the current user."
+          },
+          "response": []
+        },
+        {
+          "name": "Get current admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Current user is the admin\", () => {",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.user.role).to.eql('admin');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ADMIN_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{BASE_URL}}/auth/me",
+            "description": "Verifies the admin token and returns the current user."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 - Provider onboarding",
+      "description": "Profile completion, Cloudinary photo/document uploads, submission, and status. File upload requests require selecting a local fixture in Postman.",
+      "item": [
+        {
+          "name": "Get provider profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Profile starts editable\", () => {",
+                  "  const profile = pm.response.json().data.profile;",
+                  "  pm.expect(profile.canEdit).to.eql(true);",
+                  "});",
+                  "const profile = pm.response.json().data.profile;",
+                  "pm.environment.set(\"APPLICATION_ID\", profile.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{PROVIDER_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{BASE_URL}}/providers/me",
+            "description": "Reads the draft profile and captures the profile ID."
+          },
+          "response": []
+        },
+        {
+          "name": "Update provider profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Profile data is saved\", () => {",
+                  "  const profile = pm.response.json().data.profile;",
+                  "  pm.expect(profile.serviceLocation.city).to.eql('Bengaluru');",
+                  "  pm.expect(profile.completionPercent).to.be.at.least(75);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"+919876543210\",\n  \"serviceCategories\": [\n    \"Cleaning\",\n    \"Home Repairs\"\n  ],\n  \"skills\": [\n    \"Deep cleaning\",\n    \"Pipe repair\",\n    \"Interior painting\"\n  ],\n  \"experienceYears\": 5,\n  \"serviceLocation\": {\n    \"city\": \"Bengaluru\",\n    \"area\": \"Indiranagar\",\n    \"state\": \"Karnataka\",\n    \"pincode\": \"560038\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{PROVIDER_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{BASE_URL}}/providers/profile",
+            "description": "Saves valid profile data. The profile is still not submittable until a photo and identity document exist."
+          },
+          "response": []
+        },
+        {
+          "name": "Upload profile photo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Profile photo metadata is returned\", () => {",
+                  "  const profile = pm.response.json().data.profile;",
+                  "  pm.expect(profile.profilePhoto).to.be.an('object');",
+                  "  pm.expect(profile.profilePhoto.url).to.match(/^https:/);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "photo",
+                  "type": "file",
+                  "description": "Select docs/postman/fixtures/sample-profile.png (JPG, PNG, or WebP, max 5 MB)."
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{PROVIDER_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{BASE_URL}}/providers/photo",
+            "description": "Uploads a real image to Cloudinary. Select the sample profile fixture in Postman before sending."
+          },
+          "response": []
+        },
+        {
+          "name": "Upload identity document",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Identity document is present\", () => {",
+                  "  const profile = pm.response.json().data.profile;",
+                  "  pm.expect(profile.hasIdentityDocument).to.eql(true);",
+                  "  pm.expect(profile.verificationDocuments[0].url).to.match(/^https:/);",
+                  "});",
+                  "const profile = pm.response.json().data.profile;",
+                  "const identity = profile.verificationDocuments.find((document) => document.docType === 'identity');",
+                  "pm.environment.set(\"DOCUMENT_ID\", identity.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "document",
+                  "type": "file",
+                  "description": "Select docs/postman/fixtures/sample-identity.png (JPG, PNG, WebP, or PDF, max 5 MB)."
+                },
+                {
+                  "key": "docType",
+                  "value": "identity",
+                  "type": "text"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{PROVIDER_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{BASE_URL}}/providers/documents",
+            "description": "Uploads a private Cloudinary identity document. The response contains a short-lived signed URL, not a public asset URL."
+          },
+          "response": []
+        },
+        {
+          "name": "Upload optional certificate",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Certificate is present\", () => {",
+                  "  const profile = pm.response.json().data.profile;",
+                  "  pm.expect(profile.documentCount).to.be.at.least(2);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "document",
+                  "type": "file",
+                  "description": "Select docs/postman/fixtures/sample-certificate.png (JPG, PNG, WebP, or PDF, max 5 MB)."
+                },
+                {
+                  "key": "docType",
+                  "value": "certificate",
+                  "type": "text"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{PROVIDER_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{BASE_URL}}/providers/documents",
+            "description": "Optional certificate upload. Certificates do not affect submit readiness but are shown to admins."
+          },
+          "response": []
+        },
+        {
+          "name": "Submit application",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Application is pending and locked\", () => {",
+                  "  const profile = pm.response.json().data.profile;",
+                  "  pm.expect(profile.applicationStatus).to.eql('pending');",
+                  "  pm.expect(profile.canEdit).to.eql(false);",
+                  "});",
+                  "const profile = pm.response.json().data.profile;",
+                  "pm.environment.set(\"APPLICATION_ID\", profile.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{PROVIDER_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{BASE_URL}}/providers/submit",
+            "description": "Submits a complete profile. Requires profile completion, a photo, and an identity document."
+          },
+          "response": []
+        },
+        {
+          "name": "Get application status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Submission is locked while pending\", () => {",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.applicationStatus).to.eql('pending');",
+                  "  pm.expect(data.canEdit).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{PROVIDER_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{BASE_URL}}/providers/status",
+            "description": "Reads readiness and the current application status."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03 - Admin review",
+      "description": "Dashboard, queue, search/filter/pagination, detail, rejection, revision, resubmission, and approval. Run in order for a complete workflow.",
+      "item": [
+        {
+          "name": "Admin dashboard statistics",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Dashboard fields are numeric\", () => {",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.totalProviders).to.be.a('number');",
+                  "  pm.expect(data.submitted).to.be.a('number');",
+                  "  pm.expect(data.reviewed).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ADMIN_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{BASE_URL}}/admin/stats",
+            "description": "Returns status counts and derived funnel metrics."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin application listing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response contains a paginated list\", () => {",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.applications).to.be.an('array');",
+                  "  pm.expect(data.totalPages).to.be.at.least(1);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ADMIN_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{BASE_URL}}/admin/applications",
+            "description": "Lists submitted applications; drafts are excluded."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin application search",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Provider search returns a result\", () => {",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.total).to.be.at.least(1);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ADMIN_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{BASE_URL}}/admin/applications?search={{PROVIDER_NAME}}",
+            "description": "Searches by provider name or email (case-insensitive)."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin status filter",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"All returned applications are pending\", () => {",
+                  "  const applications = pm.response.json().data.applications;",
+                  "  applications.forEach((application) => pm.expect(application.applicationStatus).to.eql('pending'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ADMIN_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{BASE_URL}}/admin/applications?status=pending",
+            "description": "Filters the queue to pending applications."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin pagination",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Page and limit are respected\", () => {",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.page).to.eql(1);",
+                  "  pm.expect(data.limit).to.eql(5);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ADMIN_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{BASE_URL}}/admin/applications?page=1&limit=5",
+            "description": "Exercises server-side pagination."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin application detail",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Detail includes profile and documents\", () => {",
+                  "  const application = pm.response.json().data.application;",
+                  "  pm.expect(application.user.email).to.eql(pm.environment.get('PROVIDER_EMAIL'));",
+                  "  pm.expect(application.verificationDocuments.length).to.be.at.least(1);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ADMIN_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{BASE_URL}}/admin/applications/{{APPLICATION_ID}}",
+            "description": "Reads the application detail and signed Cloudinary document URLs."
+          },
+          "response": []
+        },
+        {
+          "name": "Reject application with remarks",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Application is rejected with remarks\", () => {",
+                  "  const application = pm.response.json().data.application;",
+                  "  pm.expect(application.applicationStatus).to.eql('rejected');",
+                  "  pm.expect(application.rejectionRemarks).to.have.length.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"rejected\",\n  \"remarks\": \"Please upload a clearer identity document and confirm your service area.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ADMIN_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{BASE_URL}}/admin/applications/{{APPLICATION_ID}}/review",
+            "description": "Rejects the pending application. Remarks are required and are returned to the provider."
+          },
+          "response": []
+        },
+        {
+          "name": "Update rejected profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Rejected profile becomes editable draft\", () => {",
+                  "  const profile = pm.response.json().data.profile;",
+                  "  pm.expect(profile.applicationStatus).to.eql('draft');",
+                  "  pm.expect(profile.canEdit).to.eql(true);",
+                  "  pm.expect(profile.rejectionRemarks).to.have.length.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"+919876543210\",\n  \"serviceCategories\": [\n    \"Cleaning\",\n    \"Home Repairs\"\n  ],\n  \"skills\": [\n    \"Deep cleaning\",\n    \"Pipe repair\",\n    \"Interior painting\"\n  ],\n  \"experienceYears\": 5,\n  \"serviceLocation\": {\n    \"city\": \"Bengaluru\",\n    \"area\": \"Indiranagar\",\n    \"state\": \"Karnataka\",\n    \"pincode\": \"560038\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{PROVIDER_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{BASE_URL}}/providers/profile",
+            "description": "Editing a rejected application returns it to draft while retaining the admin feedback until resubmission."
+          },
+          "response": []
+        },
+        {
+          "name": "Resubmit application",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Application is pending again\", () => {",
+                  "  const profile = pm.response.json().data.profile;",
+                  "  pm.expect(profile.applicationStatus).to.eql('pending');",
+                  "  pm.expect(profile.rejectionRemarks).to.eql('');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{PROVIDER_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{BASE_URL}}/providers/submit",
+            "description": "Resubmits the revised application and clears old remarks."
+          },
+          "response": []
+        },
+        {
+          "name": "Approve application",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Application is approved\", () => {",
+                  "  const application = pm.response.json().data.application;",
+                  "  pm.expect(application.applicationStatus).to.eql('approved');",
+                  "  pm.expect(application.reviewedAt).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"approved\",\n  \"remarks\": \"Approved after re-review.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ADMIN_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{BASE_URL}}/admin/applications/{{APPLICATION_ID}}/review",
+            "description": "Approves the resubmitted pending application and records the review timestamp."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04 - Negative and authorization tests",
+      "description": "Independent negative checks. These prove the API rejects bad authentication, roles, validation, and identifiers.",
+      "item": [
+        {
+          "name": "Login with wrong password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error does not reveal whether the account exists\", () => {",
+                  "  pm.expect(pm.response.json().message).to.eql('Invalid email or password');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{PROVIDER_EMAIL}}\",\n  \"password\": \"wrong-password\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{BASE_URL}}/auth/login"
+          },
+          "response": []
+        },
+        {
+          "name": "Admin stats without a token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{BASE_URL}}/admin/stats"
+          },
+          "response": []
+        },
+        {
+          "name": "Admin stats with a provider token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{PROVIDER_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{BASE_URL}}/admin/stats"
+          },
+          "response": []
+        },
+        {
+          "name": "Admin queue with a provider token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{PROVIDER_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{BASE_URL}}/admin/applications"
+          },
+          "response": []
+        },
+        {
+          "name": "Provider profile with an admin token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ADMIN_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{BASE_URL}}/providers/me"
+          },
+          "response": []
+        },
+        {
+          "name": "Admin queue with invalid status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Validation message is returned\", () => {",
+                  "  pm.expect(pm.response.json().message).to.eql('Validation failed');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ADMIN_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{BASE_URL}}/admin/applications?status=draft"
+          },
+          "response": []
+        },
+        {
+          "name": "Admin queue with invalid page",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ADMIN_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{BASE_URL}}/admin/applications?page=0"
+          },
+          "response": []
+        },
+        {
+          "name": "Admin queue with invalid limit",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ADMIN_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{BASE_URL}}/admin/applications?limit=51"
+          },
+          "response": []
+        },
+        {
+          "name": "Reject without remarks",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"rejected\",\n  \"remarks\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ADMIN_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{BASE_URL}}/admin/applications/{{APPLICATION_ID}}/review"
+          },
+          "response": []
+        },
+        {
+          "name": "Admin detail with invalid id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ADMIN_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{BASE_URL}}/admin/applications/not-an-object-id"
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

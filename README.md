@@ -1,230 +1,208 @@
-# Trizen Ventures – Service Provider Onboarding Portal
+# Trizen Ventures — Service Provider Onboarding Portal
 
-A MERN stack application where service providers register, complete their profile, upload verification documents, and submit their application for admin review. Admins can review, approve, or reject applications.
+A production-style MERN application where service providers build a verified profile, upload private documents, and submit an application for admin review. Admins get a searchable, filterable review queue with signed document access and approve/reject decisions.
 
-> Status: **Phases 1–4 complete.** Authentication, role authorization, provider profiles, Cloudinary photo uploads, private verification documents, application submission, and the admin review workflow are working against MongoDB Atlas.
+> **Project status:** Phases 1–6 complete. The application, API, tests, Postman collection, documentation, and real screenshots are ready for submission. Deployment configuration is prepared but **no Vercel or Render deployment has been performed**.
 
-## Tech Stack
+<p align="center">
+  <img src="docs/screenshots/03-provider-dashboard.png" width="48%" alt="Provider dashboard" />
+  <img src="docs/screenshots/07-admin-dashboard.png" width="48%" alt="Admin dashboard" />
+</p>
 
-- **Frontend:** React (Vite), Tailwind CSS, React Router, Axios, React Hook Form, Zod, Lucide React
-- **Backend:** Node.js, Express, MongoDB, Mongoose, JWT, bcryptjs, Multer, Cloudinary, Zod
-- **Tools:** Git, Postman, MongoDB Atlas, Vercel (frontend), Render (backend)
+## 1. Project Overview
 
-## Features
+Trizen Ventures needs a reliable way to onboard service providers and verify their identity before they are listed. This project implements that flow end to end:
+
+- Providers register, complete a professional profile, upload a public photo, upload private verification documents, and submit for review.
+- Admins see submitted applications, search and filter the queue, inspect signed document links, and approve or reject with feedback.
+- Rejected providers can read remarks, make changes, and resubmit.
+- Approved applications are locked.
+- Drafts never appear in the admin queue.
+
+The system uses two roles only: `provider` and `admin`.
+
+## 2. Problem Statement and Goals
+
+Manual onboarding creates fragmented records, unclear review state, and insecure document sharing. The portal addresses that with:
+
+- A single source of truth for provider profile data and review status.
+- Explicit draft → pending → approved/rejected transitions.
+- Private document storage with short-lived signed links.
+- Server-side search, filtering, and pagination for admins.
+- Derived completion and review-funnel metrics.
+- Backend-enforced authorization on every protected action.
+
+## 3. Key Features
 
 ### Provider
 
-- Register and log in with a provider account
-- Edit service categories, skills, experience, location, and phone
-- Upload or replace a profile photo
-- Upload identity documents and certificates
-- See profile completion and submission readiness
-- Submit an application for review
-- Track draft, pending, approved, and rejected states
-- Read rejection feedback and resubmit after making changes
-- View short-lived signed links to their own verification documents
+- Register and log in with a provider account.
+- Edit profile phone, service categories, skills, experience, and location.
+- Upload or replace a profile photo.
+- Upload a private identity document and optional certificates.
+- See live completion percentage and a submission readiness checklist.
+- Submit a complete application for review.
+- Track draft, pending, approved, and rejected states.
+- Read rejection remarks and resubmit after editing.
+- View short-lived signed links to their own verification documents.
 
 ### Admin
 
-- Secure seeded admin login; public admin registration is impossible
-- Dashboard statistics for draft, pending, approved, and rejected profiles
-- Derived review-funnel metrics: submitted, reviewed, drafts, and approval rate
-- Pending-first application queue with server-side search, status filtering, and pagination
-- Review the provider's profile, photo, and documents
-- Approve an application, or reject it with required remarks
-- Backend-enforced authorization on every admin route
+- Log in with a securely seeded admin account.
+- See total providers, pending, approved, rejected, submitted, reviewed, drafts, and approval rate.
+- Browse a pending-first application queue.
+- Search by provider name or email, filter by status, and paginate.
+- Keep search, filter, and page state in the URL.
+- Review the profile, photo, and private documents.
+- Approve, or reject with required remarks.
+- Open documents through signed Cloudinary URLs.
 
-## Project Structure
+### Security and reliability
 
-```
-trizenVentures/
-├── client/                  # React frontend
-│   └── src/
-│       ├── components/      # reusable UI, form controls, document UI, route guard
-│       ├── context/         # AuthContext
-│       ├── hooks/           # useAuth
-│       ├── layouts/         # AuthLayout, DashboardLayout
-│       ├── pages/           # auth, provider, documents, admin review pages
-│       ├── services/        # Axios instance + API modules
-│       └── utils/           # constants, navigation, formatting, Zod schemas
-├── server/                  # Express backend
-│   └── src/
-│       ├── config/          # MongoDB, DNS
-│       ├── controllers/     # HTTP handlers
-│       ├── middleware/      # auth, validation, upload, errors
-│       ├── models/          # User, ProviderProfile, file metadata
-│       ├── routes/          # auth, provider, and admin routes
-│       ├── scripts/         # secure admin seed
-│       ├── services/        # auth, provider, admin, and Cloudinary logic
-│       ├── utils/           # errors, responses, constants
-│       └── validators/      # Zod schemas
-└── docs/                    # API documentation
-```
+- Public registration can never create an admin.
+- JWT verification on every protected route.
+- Role middleware on provider and admin route groups.
+- Zod validation on auth, profile, document, submission, queue, and review input.
+- MIME-type and 5 MB upload limits.
+- bcrypt password hashing and no password material in responses.
+- Regex escaping in admin search.
+- Private Cloudinary documents with 15-minute signed access.
+- Consistent JSON error responses.
+- Disposable end-to-end API test with automatic cleanup.
 
-## Prerequisites
+## 4. Technology Stack
 
-- Node.js 20+ and npm
-- MongoDB Atlas cluster (or local MongoDB)
-- Cloudinary account
-- A Cloudinary API key with **upload/create and delete** permission. A read-only key cannot upload or remove assets.
-
-## Local Setup
-
-### 1. Backend
-
-```bash
-cd server
-npm install
-copy .env.example .env
-# edit .env with MongoDB, JWT, admin, and Cloudinary credentials
-npm run seed:admin
-npm run dev
-```
-
-API: `http://localhost:5050`  
-Health: `GET /api/health`
-
-### 2. Frontend
-
-```bash
-cd client
-npm install
-npm run dev
-```
-
-App: `http://localhost:5173`  
-Vite proxies `/api` to the backend, so no API URL is needed in development.
-
-## Admin Account
-
-Admins are **never** created through the public API. The first admin is created by:
-
-```bash
-cd server
-npm run seed:admin
-```
-
-The script reads `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `server/.env`. Running it again is safe; it reports that the admin already exists. If you deliberately rotate the password later, update that admin account separately or remove it in a development database before seeding again.
-
-After seeding, log in through the normal login page. The backend role decides whether you land on `/dashboard` or `/admin`.
-
-## Environment Variables
-
-| Variable | Purpose |
+| Layer | Technology |
 |---|---|
-| `PORT` | Backend port (default 5050) |
-| `MONGODB_URI` | MongoDB Atlas connection string |
-| `JWT_SECRET` | Secret used to sign/verify JWTs |
-| `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name |
-| `CLOUDINARY_API_KEY` | Cloudinary API key; must have upload/create and delete permission |
-| `CLOUDINARY_API_SECRET` | Cloudinary API secret |
-| `FRONTEND_URL` | Allowed CORS origin |
-| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Seed credentials for the first admin |
-| `DNS_SERVERS` | Optional local DNS override if Node cannot resolve Atlas SRV records |
+| Frontend | React 19, Vite 8, Tailwind CSS 4, React Router 7 |
+| Forms and validation | React Hook Form, Zod, `@hookform/resolvers` |
+| HTTP client | Axios with interceptors |
+| Icons | Lucide React |
+| Backend | Node.js, Express 5 |
+| Database | MongoDB Atlas, Mongoose 9 |
+| Authentication | JWT, bcryptjs |
+| Uploads | Multer memory storage, Cloudinary |
+| Backend validation | Zod |
+| Runtime and tooling | npm, Git, Postman, Vercel, Render |
+| Browser verification | Headless Chrome over the DevTools Protocol |
 
-`client/.env` only needs `VITE_API_URL` for production. Vite exposes only `VITE_*` variables to the browser, so never put secrets there.
+Local verification used Node `25.6.1` and npm `11.9.0`. Both packages declare Node `>=20.19.0`; the Render blueprint pins Node `22.12.0`.
 
-### Atlas DNS troubleshooting
+## 5. Architecture Overview
 
-On some Windows/Node setups, Node reports `127.0.0.1` as its DNS server even though Windows DNS works. This causes:
-
-```
-querySrv ECONNREFUSED _mongodb._tcp.<cluster>.mongodb.net
-```
-
-If that happens locally, set:
-
-```env
-DNS_SERVERS=8.8.8.8,1.1.1.1
-```
-
-Leave it empty on Render unless the host has the same issue. The application calls `configureDns()` at startup only when this variable is set.
-
-### Cloudinary upload troubleshooting
-
-Cloudinary's API can be reachable while uploads are still forbidden. If the API returns:
-
-```
-403 Request forbidden due to missing permissions (actions=["create"])
+```mermaid
+flowchart LR
+  B[React SPA<br/>Vercel] -->|JSON /api + JWT| A[Express API<br/>Render]
+  A -->|Mongoose| M[(MongoDB Atlas)]
+  A -->|Upload / sign| C[Cloudinary]
+  A -->|15-minute signed URL| B
+  B -->|Private asset read| C
 ```
 
-the Cloudinary API key is valid for reads but does not have permission to upload. Signed uploads use the API key and secret, so permission must be granted to that key.
+The repository separates the frontend and backend into independent packages:
 
-To fix it:
+- `client/` contains route-level pages, reusable components, auth context, Axios services, and validation.
+- `server/` contains Express routes, middleware, controllers, services, Mongoose models, Zod validators, and the admin seed.
+- MongoDB stores profiles and Cloudinary metadata only; it never stores file bytes.
+- Private verification documents are not persisted with a public URL. The API signs access on authorized reads.
 
-1. Open the Cloudinary Console for the same cloud name used in `server/.env`.
-2. Go to **Settings → API Keys**.
-3. Generate a new key with **Full access** or at least **Upload/create** permission.
-4. Put the new key and secret in `server/.env`.
-5. Restart the backend and upload again.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for request flows, trust boundaries, design decisions, and tradeoffs.
 
-Never paste the secret into chat, screenshots, or Git. `.env` files are git-ignored; `.env.example` only contains placeholders.
+## 6. Project Structure
 
-## Authentication and Authorization
-
-- Passwords are hashed with bcrypt (12 rounds).
-- JWTs contain `{ id, role }` and expire in 7 days.
-- The frontend stores the token and Axios attaches `Authorization: Bearer <token>`.
-- `protect` verifies the token and reloads the current user from MongoDB.
-- `authorize(...roles)` enforces roles on the server.
-- Registration always creates a `provider`; a `role` field in the request is stripped by Zod.
-- `User.role` is immutable by application design.
-- Admins cannot register publicly; the seed script is the only admin creation path.
-
-See [docs/API.md](docs/API.md) for endpoint details and examples.
-
-## Provider Profile and Documents
-
-Providers can:
-
-- Add a phone number
-- Choose 1–5 service categories
-- Add 1–20 skills
-- Record 0–60 years of experience
-- Add city, area, state, and a 6-digit pincode
-- Upload a JPG, PNG, or WebP profile photo up to 5 MB
-- Upload up to 10 verification documents
-- Categorize each verification document as `identity` or `certificate`
-- Upload JPG, PNG, WebP, or PDF verification documents up to 5 MB each
-
-Profile photos are public image assets. Verification documents are uploaded to Cloudinary as **private** assets:
-
-- MongoDB stores only the Cloudinary `publicId`, resource type, format, original name, MIME type, size, and upload time.
-- No persistent Cloudinary document URL is stored.
-- Authorized provider/admin reads generate a fresh signed URL that expires after 15 minutes.
-- PDF documents use Cloudinary's signed private-download endpoint; images use a private signed delivery URL.
-- A database write failure rolls back the newly uploaded Cloudinary asset.
-- Replacing a profile photo deletes the old asset; deleting a document removes its Cloudinary asset.
-
-### Completion calculation
-
-The profile has eight completion checks:
-
-1. Phone number
-2. Service categories
-3. Skills
-4. Experience
-5. City
-6. Area
-7. Profile photo
-8. At least one identity document
-
-The completion percentage is completed checks divided by eight. A profile only reaches **100%** after an identity document is uploaded. Certificates are optional for completion and submission.
-
-### Submission rules
-
-A provider can submit only when all of these are true:
-
-- The profile is in `draft` or `rejected`
-- Completion is 100%
-- A profile photo exists
-- At least one `identity` document exists
-
-The provider must fix these blockers; the UI displays the same readiness checklist, but the backend is authoritative.
-
-## Application Status Lifecycle
-
+```text
+trizenVentures/
+├── client/
+│   ├── src/
+│   │   ├── components/      Buttons, alerts, inputs, badges, uploaders
+│   │   ├── context/         AuthContext
+│   │   ├── hooks/           Shared hooks
+│   │   ├── layouts/         Auth and dashboard layouts
+│   │   ├── pages/           Login, register, provider, admin screens
+│   │   ├── services/        Axios API modules
+│   │   ├── utils/           Constants, validation, formatting, navigation
+│   │   ├── App.jsx          Routes and role guards
+│   │   └── main.jsx         React entry point
+│   ├── vercel.json          SPA fallback and static headers
+│   └── vite.config.js       Dev server and /api proxy
+├── server/
+│   ├── src/
+│   │   ├── config/          Atlas connection and optional DNS override
+│   │   ├── controllers/     HTTP handlers
+│   │   ├── middleware/      Auth, validation, uploads, errors
+│   │   ├── models/          User, profile, file metadata schemas
+│   │   ├── routes/          Auth, provider, admin route groups
+│   │   ├── scripts/         Admin seed
+│   │   ├── services/        Business rules and Cloudinary signing
+│   │   ├── utils/           Constants, ApiError, async wrapper, responses
+│   │   ├── validators/      Zod schemas
+│   │   ├── app.js           Express app
+│   │   └── server.js        Startup and fail-fast environment checks
+│   └── tests/               Disposable end-to-end API check
+├── docs/
+│   ├── postman/             Collection, environment, fixtures, guide
+│   ├── screenshots/         Real running-app captures
+│   ├── API.md               Endpoint reference
+│   ├── ARCHITECTURE.md      System design
+│   ├── DATABASE.md          Data model and invariants
+│   ├── DEPLOYMENT.md        Vercel, Render, Atlas, Cloudinary guide
+│   ├── DEMO_VIDEO_SCRIPT.md 3–5 minute walkthrough script
+│   └── FINAL_SUBMISSION_CHECKLIST.md
+├── render.yaml              Render backend blueprint
+└── README.md
 ```
+
+## 7. Database Design
+
+There are two main collections:
+
+- `users` — account identity, bcrypt password hash, immutable role.
+- `providerprofiles` — one onboarding profile per user, profile fields, Cloudinary metadata, application status, review timestamps, and rejection remarks.
+
+Key relationships:
+
+```text
+User 1 ─── 0..1 ProviderProfile
+ProviderProfile 1 ─── 0..10 VerificationDocuments
+ProviderProfile 1 ─── 0..1 ProfilePhoto metadata
+User (admin) 1 ─── many reviewed ProviderProfiles
+```
+
+`ProviderProfile.user` is unique, so one account cannot create multiple onboarding profiles. The profile `_id` is the application id used by admin routes.
+
+Completion is derived from eight checks: phone, categories, skills, experience, city, area, photo, and identity document. Submission additionally requires a photo and at least one identity document. The backend is authoritative.
+
+See [docs/DATABASE.md](docs/DATABASE.md) for field definitions, indexes, state transitions, completion rules, queue semantics, and data lifecycle.
+
+## 8. Authentication and Authorization
+
+- Passwords are hashed with bcryptjs.
+- Login returns a JWT containing `{ id, role }`; the token expires after 7 days.
+- Protected requests send `Authorization: Bearer <token>`.
+- The backend reloads the user on every protected request, so deleted accounts lose access immediately.
+- Public registration always creates `provider`; an attempted `role: "admin"` is ignored.
+- Admin accounts are created only by `npm run seed:admin`.
+- `User.role` is immutable at the schema level.
+- Provider routes resolve the current user's own profile; there is no provider id in the URL.
+- Admin routes use a separate middleware group with `authorize("admin")`.
+- The frontend guards redirect unauthorized users, but the API independently returns `401` or `403`.
+
+The assignment stores the JWT in `localStorage` for simplicity. Production hardening should move to `httpOnly`, `Secure`, `SameSite` cookies with refresh and rotation.
+
+## 9. Provider Onboarding Workflow
+
+1. Register a provider account.
+2. Save phone, service categories, skills, experience, city, area, state, and pincode.
+3. Upload a JPG, PNG, or WebP profile photo up to 5 MB.
+4. Upload an identity document and optional certificates (images or PDF, up to 5 MB each).
+5. Reach 100% completion.
+6. Submit for review.
+7. Track `pending`, `approved`, or `rejected`.
+8. If rejected, read the remarks, edit, and resubmit.
+
+Status rules:
+
+```text
 draft ──submit──> pending ──approve──> approved
   ^                  |
   |                  └──reject──> rejected
@@ -232,147 +210,350 @@ draft ──submit──> pending ──approve──> approved
   └──────────edit────────────────────┘
 ```
 
-- Profiles are editable only in `draft` or `rejected`.
-- Editing a rejected profile returns it to `draft`; the rejection remarks remain until the next submission.
-- Resubmitting clears the old rejection remarks and review fields.
-- `pending` and `approved` profiles are locked by the backend for profile, photo, document, and submission changes.
-- Only `pending` applications can be reviewed.
-- Rejection requires admin remarks of 1–1000 characters.
-- Approval remarks are optional and are not stored.
+- `draft` and `rejected` profiles are editable.
+- Editing a rejected profile returns it to `draft` while retaining remarks.
+- `pending` and `approved` profiles are locked for profile, photo, document, delete, and submission changes.
+- Resubmission clears old rejection remarks and review fields.
 
-## API Summary
+## 10. Admin Review Workflow
 
-All endpoints are under `/api`. Protected routes require a bearer token.
+- The queue excludes drafts and orders pending first, then approved, then rejected.
+- Search matches provider name or email case-insensitively, with regex characters escaped.
+- Filters support `pending`, `approved`, and `rejected`.
+- Pagination is server-side with a default of 10 and a maximum of 50 per page.
+- Search, status, and page are synchronized to the URL.
+- Detail pages show the profile, photo, signed document links, and review form.
+- Rejection requires remarks of 1–1000 characters.
+- Approval remarks are optional and not stored.
+- Only pending applications can be reviewed.
+- Dashboard metrics are derived from current database state.
+
+## 11. API Documentation
+
+Base URL in development: `http://localhost:5050/api`
 
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
-| `GET` | `/health` | Public | Health check |
+| `GET` | `/health` | Public | API health |
 | `POST` | `/auth/register` | Public | Register a provider |
-| `POST` | `/auth/login` | Public | Log in as provider or admin |
+| `POST` | `/auth/login` | Public | Provider or admin login |
 | `GET` | `/auth/me` | Authenticated | Current user and profile summary |
 | `GET` | `/providers/me` | Provider | Full provider profile |
-| `PUT` | `/providers/profile` | Provider | Update profile details |
-| `POST` | `/providers/photo` | Provider | Upload/replace profile photo |
-| `POST` | `/providers/documents` | Provider | Upload a verification document |
-| `DELETE` | `/providers/documents/:documentId` | Provider | Delete a verification document |
+| `PUT` | `/providers/profile` | Provider | Update profile |
+| `POST` | `/providers/photo` | Provider | Upload/replace photo |
+| `POST` | `/providers/documents` | Provider | Upload verification document |
+| `DELETE` | `/providers/documents/:documentId` | Provider | Delete verification document |
 | `POST` | `/providers/submit` | Provider | Submit for review |
-| `GET` | `/providers/status` | Provider | Status, readiness, and review dates |
-| `GET` | `/admin/stats` | Admin | Status counts |
-| `GET` | `/admin/applications` | Admin | Submitted application list |
+| `GET` | `/providers/status` | Provider | Readiness and status |
+| `GET` | `/admin/stats` | Admin | Status and funnel counts |
+| `GET` | `/admin/applications` | Admin | Search/filter/paginate queue |
 | `GET` | `/admin/applications/:id` | Admin | Application detail |
 | `PATCH` | `/admin/applications/:id/review` | Admin | Approve or reject |
 
-The application queue excludes drafts, orders pending applications first, and supports `status`, `search`, `page`, and `limit` query parameters. It returns page metadata (`total`, `page`, `limit`, `totalPages`) instead of loading every application at once.
+Full request/response examples are in [docs/API.md](docs/API.md). A 33-request Postman collection with automatic token capture, file fixtures, and negative tests is in [docs/postman/](docs/postman/README.md).
 
-## Verification
+## 12. Environment Variables
 
-### Phase 3 API and UI
+### Backend — `server/.env`
 
-- **33/33** profile and authorization integration checks passed against MongoDB Atlas.
-- **20/20** live Cloudinary profile-photo checks passed, including replacement and old-asset deletion.
-- Browser checks covered profile rendering, validation, photo upload, role redirects, and a 390 px mobile layout.
+Copy `server/.env.example` and set:
 
-### Phase 4 backend
+| Variable | Required | Purpose |
+|---|---|---|
+| `PORT` | No | Defaults to `5050`; Windows reserves `5000` |
+| `MONGODB_URI` | Yes | Atlas connection string |
+| `JWT_SECRET` | Yes | Long random signing secret |
+| `DNS_SERVERS` | No | Optional Atlas SRV workaround, e.g. `8.8.8.8,1.1.1.1` |
+| `CLOUDINARY_CLOUD_NAME` | Yes | Cloudinary cloud |
+| `CLOUDINARY_API_KEY` | Yes | Upload/delete key |
+| `CLOUDINARY_API_SECRET` | Yes | Cloudinary secret |
+| `FRONTEND_URL` | Yes | Exact CORS origin(s), comma-separated |
+| `ADMIN_EMAIL` | Seed time | Admin login email |
+| `ADMIN_PASSWORD` | Seed time | Admin password, at least 8 characters |
 
-- **20/20** provider/authorization checks passed, covering:
-  - document upload metadata and private Cloudinary storage
-  - signed document URL generation
-  - document deletion
-  - completion and identity requirements
-  - submission blockers and submission
-  - pending/approved edit locks
-  - anonymous, provider, and admin authorization
-- **14/14** admin-flow checks passed after the seed credentials were synchronized, covering:
-  - dashboard statistics
-  - pending-first application listing and status filtering
-  - application detail with signed documents
-  - PDF identity document viewing
-  - rejection with remarks
-  - provider rejection display and resubmission
-  - approval
-  - review lock enforcement
+### Frontend — `client/.env`
 
-### Phase 4 browser flow
+`VITE_API_URL` is optional in development because Vite proxies `/api` to `http://localhost:5050`. Leave it blank to use the proxy.
 
-A headless Chrome check exercised the real React app against the live API. **16/16 checks passed:**
+For production:
 
-1. Provider login and dashboard
-2. Ready-to-submit documents page
-3. Certificate upload through the file input
-4. Certificate deletion through the UI
-5. Application submission and pending lock
-6. Admin login and live dashboard statistics
-7. Pending queue rendering
-8. Admin application detail with document link
-9. Admin rejection with remarks
-10. Provider rejection feedback
-11. Provider edit/resubmission after rejection
-12. Admin approval
-13. Provider approved state
-14. Mobile documents page at 390 px
-15. No horizontal overflow
-16. No browser console errors
+```text
+VITE_API_URL=https://your-render-service.onrender.com/api
+```
 
-### Phase 5 admin queue
+Never commit `.env` files. `.env.example` files contain placeholders only.
 
-- **30/30** admin queue API checks passed against MongoDB Atlas, covering:
-  - draft exclusion and pending-first ordering across pages
-  - stable pagination boundaries and out-of-range page clamping
-  - status filtering
-  - case-insensitive name and email search
-  - combined search and status filtering
-  - regex-character escaping
-  - query validation for status, page, limit, and search length
-  - anonymous and provider access rejection
-- **8/8** admin stats checks passed, covering status totals, derived submitted/reviewed counts, draft exclusion, approval-rate calculation, and anonymous access rejection.
-- **14/14** admin queue browser checks passed in headless Chrome, covering:
-  - shareable URL state for search, status, and page
-  - ten-result page size and next/previous navigation
-  - filter/search combinations and the empty state
-  - clear-search behavior
-  - a 390 px mobile layout with no horizontal overflow
-  - no browser console errors
-- **3/3** dashboard browser checks passed for the loaded funnel metrics, 390 px mobile layout, and console cleanliness.
+## 13. Local Setup
 
-The production build passes with `npm run build`. The disposable test users and profiles created for this verification were removed afterward.
+### Prerequisites
 
-> Note: `npm run lint` could not run in this Windows environment because Application Control blocks the `oxlint` native binary. This is an environment issue, not an application build failure.
+- Node.js 20.19 or newer
+- npm
+- MongoDB Atlas cluster
+- Cloudinary account
+- Git
+- Optional: Postman for the collection
 
-## Manual Test Flow
+### 1. Backend
 
-1. Register a provider at `http://localhost:5173/register`.
-2. Open **My profile** and fill phone, categories, skills, experience, and location.
-3. Save and upload a profile photo.
-4. Open **Documents**, upload an identity document, and optionally a certificate.
-5. Confirm completion is 100% and the submit button is enabled.
-6. Submit the application and confirm the page locks in `pending`.
-7. Log out, log in with the seeded admin, and open **Applications**.
-8. Search by provider name or email, switch status tabs, and move between pages. Confirm the URL keeps the selected search, filter, and page.
-9. Open the provider, review the profile and signed documents, and reject with remarks.
-10. Log back in as the provider, read the feedback, change a document or profile detail, and resubmit.
-11. Approve the resubmitted application as admin.
-12. Confirm the provider sees the approved state and can no longer edit.
-13. Try opening `/admin` as a provider: the UI redirects and the API independently returns `403`.
+```bash
+cd server
+npm install
+```
 
-## Roadmap
+Windows:
 
-1. ✅ Phase 1 – Project setup
-2. ✅ Phase 2 – Database models, JWT auth, roles, auth UI
-3. ✅ Phase 3 – Provider profile, service details, location, photo upload
-4. ✅ Phase 4 – Verification documents, submission, admin review, approval/rejection
-5. ✅ Phase 5 – Admin queue search, status filters, and pagination
-6. Postman collection, polished screenshots, deployment, demo script, final documentation
+```powershell
+Copy-Item .env.example .env
+```
 
-## Security and Production Notes
+macOS/Linux:
 
-- Never commit `.env` files; `.env.example` is the template.
-- The admin seed is a CLI script, not an API endpoint.
-- `passwordHash` uses `select: false` and is removed from JSON.
-- The same login error is used for unknown email and wrong password.
-- JWTs are stored in `localStorage` for this assignment. A production hardening step is an `httpOnly` cookie to reduce XSS token theft risk.
-- Uploads are limited by MIME type and size, stored in memory, and streamed to Cloudinary.
-- Only Cloudinary metadata is stored in MongoDB, not file bytes.
-- Verification documents are private assets; the API signs short-lived URLs only on authorized reads.
-- A provider can read only their own profile and documents through provider routes; admin routes are separately role-guarded.
-- Backend validation is authoritative; client validation is only for fast feedback.
-- Admin queue searches escape regex characters, match only provider name/email, and return at most 50 applications per page.
+```bash
+cp .env.example .env
+```
+
+Edit `server/.env` with Atlas, JWT, Cloudinary, and admin values.
+
+Seed the admin:
+
+```bash
+npm run seed:admin
+```
+
+The seed is idempotent for creation. It does not overwrite an existing admin password.
+
+### 2. Frontend
+
+```bash
+cd client
+npm install
+```
+
+No client `.env` is required for local development because the Vite proxy forwards `/api`. If you prefer a direct URL, copy `client/.env.example` to `client/.env` and set `VITE_API_URL=http://localhost:5050/api`.
+
+### 3. Atlas DNS troubleshooting
+
+If Node reports `querySrv ECONNREFUSED` or cannot resolve Atlas SRV records on Windows, set:
+
+```text
+DNS_SERVERS=8.8.8.8,1.1.1.1
+```
+
+Restart the server. Leave `DNS_SERVERS` empty in production unless the host requires it.
+
+### 4. Cloudinary troubleshooting
+
+- Verify the cloud name, API key, and API secret.
+- The key must have upload/create and delete permissions.
+- Photos accept JPG, PNG, and WebP.
+- Documents also accept PDF.
+- The maximum file size is 5 MB.
+
+## 14. Running Locally
+
+Open two terminals:
+
+```bash
+cd server
+npm run dev
+```
+
+```bash
+cd client
+npm run dev
+```
+
+Then open:
+
+- Frontend: `http://localhost:5173`
+- API health: `http://localhost:5050/api/health`
+
+The dev server proxies `/api` to the backend, so the frontend does not need to hardcode the API port.
+
+### Useful commands
+
+| Location | Command | Purpose |
+|---|---|---|
+| `server/` | `npm run dev` | Start API with Node watch mode |
+| `server/` | `npm start` | Start API without watch mode |
+| `server/` | `npm run seed:admin` | Create/check the admin |
+| `server/` | `npm run test:integration` | Run the real API integration suite |
+| `client/` | `npm run dev` | Start Vite |
+| `client/` | `npm run build` | Production build |
+| `client/` | `npm run preview` | Preview the production build |
+| `client/` | `npm run lint` | Oxlint (blocked on this Windows host; see below) |
+
+## 15. Testing and Verification
+
+Verification was executed against the real running application, MongoDB Atlas, and Cloudinary.
+
+### Backend integration suite
+
+```bash
+cd server
+npm run test:integration
+```
+
+Current result: **37/37 passed**.
+
+The suite starts Express on an ephemeral port and covers:
+
+- Health and CORS allow/reject behavior
+- Admin and provider login, token behavior, and password-material leakage
+- Registration role injection, duplicate registration, and wrong-password handling
+- Anonymous, provider, and admin authorization boundaries
+- Draft completion, invalid input, submission blockers, and valid profile updates
+- Real profile-photo and private document uploads to Cloudinary
+- Signed document URL reads and document deletion
+- Pending/approved edit locks
+- Submission, rejection with remarks, draft reset, resubmission, and approval
+- Queue search, status filters, pagination, out-of-range page clamping, and regex escaping
+- Dashboard statistics against the current database state
+- Unknown routes, invalid JSON, and invalid ObjectIds
+
+The suite creates disposable users/profiles and real Cloudinary assets, then removes 15 test users and their assets in a `finally` block. Do not run it against a production database.
+
+### Browser verification
+
+A headless Chrome session exercised the real React app and API. **18/18 checks passed**, including:
+
+- Login and registration pages
+- Provider login and dashboard
+- Completed profile form
+- Document upload interface and two uploaded documents
+- Submission through the UI
+- Pending status page
+- Admin login and dashboard
+- Dashboard loading state while the stats request was paused
+- Numeric metric values after the delayed response
+- Dashboard error state and **Try again** recovery
+- Admin search table with a real demo provider
+- Admin empty state
+- Application detail with a signed document link
+- Admin approval through the UI
+- Provider approved state
+- No unexpected browser console errors
+
+### Frontend production build
+
+```bash
+cd client
+npm run build
+```
+
+Result: **passed**. Vite transforms 2,410 modules. The main bundle is about 544 kB (164 kB gzip), with a non-blocking chunk-size warning. Code splitting is a documented future improvement.
+
+### Lint limitation
+
+`npm run lint` cannot run on this Windows host because Windows Application Control blocks the unsigned native `oxlint` binary. The failure is an environment policy block (`An Application Control policy has blocked this file`), not a code or build failure. The policy was **not** disabled or bypassed.
+
+### Postman
+
+The collection and environment JSON were generated and structurally validated. The collection was not executed through Postman or Newman in this environment; no success is claimed for a tool run that did not happen.
+
+## 16. Screenshots
+
+All screenshots were captured from the running application using disposable demo data. The two supplemental captures document the dashboard error state and the approved-provider state.
+
+| # | Screen | File |
+|---|---|---|
+| 1 | Login | [01-login.png](docs/screenshots/01-login.png) |
+| 2 | Provider registration | [02-register.png](docs/screenshots/02-register.png) |
+| 3 | Provider dashboard | [03-provider-dashboard.png](docs/screenshots/03-provider-dashboard.png) |
+| 4 | Profile completion form | [04-profile-completion.png](docs/screenshots/04-profile-completion.png) |
+| 5 | Document upload | [05-document-upload.png](docs/screenshots/05-document-upload.png) |
+| 6 | Pending application status | [06-application-status.png](docs/screenshots/06-application-status.png) |
+| 7 | Admin dashboard | [07-admin-dashboard.png](docs/screenshots/07-admin-dashboard.png) |
+| 8 | Admin applications table | [08-admin-applications.png](docs/screenshots/08-admin-applications.png) |
+| 9 | Admin application review | [09-admin-application-review.png](docs/screenshots/09-admin-application-review.png) |
+| 10 | Supplemental: dashboard error state | [10-dashboard-error-state.png](docs/screenshots/10-dashboard-error-state.png) |
+| 11 | Supplemental: approved provider status | [11-provider-approved-status.png](docs/screenshots/11-provider-approved-status.png) |
+
+## 17. Deployment
+
+Deployment configuration is prepared for:
+
+- **Frontend:** Vercel, with `client/vercel.json` providing SPA fallback and static headers.
+- **Backend:** Render, with `render.yaml` providing the service definition and health check.
+- **Database:** MongoDB Atlas.
+- **Uploads:** Cloudinary.
+
+Short version:
+
+1. Deploy `server/` to Render.
+2. Confirm `GET /api/health` returns `200`.
+3. Run `npm run seed:admin` in the Render shell.
+4. Deploy `client/` to Vercel with `VITE_API_URL` set to the Render API URL plus `/api`.
+5. Add the Vercel origin to Render's `FRONTEND_URL`, then redeploy the backend.
+6. Verify registration, uploads, admin review, deep-link refresh, and CORS.
+
+Full instructions, environment values, Atlas/Cloudinary setup, post-deploy checks, rollback, and production commands are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+**No deployment was performed as part of this repository work.** Deploying requires your own accounts and secrets.
+
+## 18. Security, Limitations, and Future Improvements
+
+### Implemented
+
+- bcrypt password hashing
+- JWT verification and role authorization
+- No public admin registration
+- Immutable roles
+- Backend Zod validation
+- MIME and size upload limits
+- Private Cloudinary verification documents
+- Short-lived signed document URLs
+- Regex-escaped admin search
+- Password material excluded from responses
+- CORS allowlist with exact origins
+- Consistent error responses
+- Secrets kept in local `.env` files and ignored by Git
+
+### Known limitations
+
+- JWT is stored in `localStorage` for the assignment. XSS could steal it; production should use `httpOnly` cookies.
+- There is no rate limiting, request logging, or email verification.
+- The admin seed does not rotate an existing admin password.
+- Admin search is regex-based, not full-text search.
+- The frontend ships as one main bundle with a chunk-size warning.
+- The lint command is blocked by a Windows Application Control policy on this host.
+- No automated CI workflow or deployment has been run.
+- The mobile UI was verified in earlier phases; the final screenshot set is desktop-focused.
+
+### Recommended next steps
+
+1. Move tokens to `httpOnly`, `Secure`, `SameSite` cookies with refresh rotation.
+2. Add rate limiting and login lockout.
+3. Add request logging, alerting, and a CSP.
+4. Add CI for the API integration suite and production build.
+5. Add code splitting for the admin routes.
+6. Add Atlas Search or a text index for larger provider datasets.
+7. Add audit history for admin decisions.
+8. Add automated accessibility checks and a mobile screenshot pass.
+9. Add database backups and a restore drill.
+
+## More Documentation
+
+- [API reference](docs/API.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Database design](docs/DATABASE.md)
+- [Deployment guide](docs/DEPLOYMENT.md)
+- [Postman collection](docs/postman/README.md)
+- [3–5 minute demo script](docs/DEMO_VIDEO_SCRIPT.md)
+- [Final submission checklist](docs/FINAL_SUBMISSION_CHECKLIST.md)
+
+## Demo Accounts and Test Data
+
+Admin accounts are created only by the seed script. Provider accounts are created through the registration page. Demo and test records are disposable and are removed after verification; the repository does not contain real credentials or production data.
+
+For a manual walkthrough, use the flow in [docs/DEMO_VIDEO_SCRIPT.md](docs/DEMO_VIDEO_SCRIPT.md) or the manual test flow below:
+
+1. Register a provider.
+2. Complete the profile and upload a photo.
+3. Upload an identity document and optional certificate.
+4. Submit and confirm the pending lock.
+5. Log in as admin and review the application.
+6. Reject with remarks, edit as the provider, and resubmit.
+7. Approve and confirm the provider's approved state.
+8. Try an admin URL as a provider and confirm both the redirect and the API `403`.
