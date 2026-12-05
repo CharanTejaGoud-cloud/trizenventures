@@ -28,7 +28,7 @@ A MERN stack application where service providers register, complete their profil
 
 - Secure seeded admin login; public admin registration is impossible
 - Dashboard statistics for draft, pending, approved, and rejected profiles
-- Pending-first application queue with status filtering
+- Pending-first application queue with server-side search, status filtering, and pagination
 - Review the provider's profile, photo, and documents
 - Approve an application, or reject it with required remarks
 - Backend-enforced authorization on every admin route
@@ -261,7 +261,7 @@ All endpoints are under `/api`. Protected routes require a bearer token.
 | `GET` | `/admin/applications/:id` | Admin | Application detail |
 | `PATCH` | `/admin/applications/:id/review` | Admin | Approve or reject |
 
-The application queue excludes drafts, orders pending applications first, and returns at most 100 records. Pagination and search are deferred to the next phase.
+The application queue excludes drafts, orders pending applications first, and supports `status`, `search`, `page`, and `limit` query parameters. It returns page metadata (`total`, `page`, `limit`, `totalPages`) instead of loading every application at once.
 
 ## Verification
 
@@ -312,7 +312,26 @@ A headless Chrome check exercised the real React app against the live API. **16/
 15. No horizontal overflow
 16. No browser console errors
 
-The production build passes with `npm run build`. The disposable test users, profiles, and Cloudinary assets created for this verification were removed afterward.
+### Phase 5 admin queue
+
+- **30/30** admin queue API checks passed against MongoDB Atlas, covering:
+  - draft exclusion and pending-first ordering across pages
+  - stable pagination boundaries and out-of-range page clamping
+  - status filtering
+  - case-insensitive name and email search
+  - combined search and status filtering
+  - regex-character escaping
+  - query validation for status, page, limit, and search length
+  - anonymous and provider access rejection
+- **14/14** browser checks passed in headless Chrome, covering:
+  - shareable URL state for search, status, and page
+  - ten-result page size and next/previous navigation
+  - filter/search combinations and the empty state
+  - clear-search behavior
+  - a 390 px mobile layout with no horizontal overflow
+  - no browser console errors
+
+The production build passes with `npm run build`. The disposable test users and profiles created for this verification were removed afterward.
 
 > Note: `npm run lint` could not run in this Windows environment because Application Control blocks the `oxlint` native binary. This is an environment issue, not an application build failure.
 
@@ -325,11 +344,12 @@ The production build passes with `npm run build`. The disposable test users, pro
 5. Confirm completion is 100% and the submit button is enabled.
 6. Submit the application and confirm the page locks in `pending`.
 7. Log out, log in with the seeded admin, and open **Applications**.
-8. Open the provider, review the profile and signed documents, and reject with remarks.
-9. Log back in as the provider, read the feedback, change a document or profile detail, and resubmit.
-10. Approve the resubmitted application as admin.
-11. Confirm the provider sees the approved state and can no longer edit.
-12. Try opening `/admin` as a provider: the UI redirects and the API independently returns `403`.
+8. Search by provider name or email, switch status tabs, and move between pages. Confirm the URL keeps the selected search, filter, and page.
+9. Open the provider, review the profile and signed documents, and reject with remarks.
+10. Log back in as the provider, read the feedback, change a document or profile detail, and resubmit.
+11. Approve the resubmitted application as admin.
+12. Confirm the provider sees the approved state and can no longer edit.
+13. Try opening `/admin` as a provider: the UI redirects and the API independently returns `403`.
 
 ## Roadmap
 
@@ -337,8 +357,8 @@ The production build passes with `npm run build`. The disposable test users, pro
 2. ✅ Phase 2 – Database models, JWT auth, roles, auth UI
 3. ✅ Phase 3 – Provider profile, service details, location, photo upload
 4. ✅ Phase 4 – Verification documents, submission, admin review, approval/rejection
-5. Search, filters, pagination, richer admin dashboard statistics
-6. Deployment, Postman collection, screenshots, demo video, final documentation
+5. ✅ Phase 5 – Admin queue search, status filters, and pagination
+6. Postman collection, polished screenshots, deployment, demo script, final documentation
 
 ## Security and Production Notes
 
@@ -352,4 +372,4 @@ The production build passes with `npm run build`. The disposable test users, pro
 - Verification documents are private assets; the API signs short-lived URLs only on authorized reads.
 - A provider can read only their own profile and documents through provider routes; admin routes are separately role-guarded.
 - Backend validation is authoritative; client validation is only for fast feedback.
-- The admin application list is intentionally capped at 100 records until pagination is implemented.
+- Admin queue searches escape regex characters, match only provider name/email, and return at most 50 applications per page.

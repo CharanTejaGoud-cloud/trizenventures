@@ -598,11 +598,16 @@ Lists submitted applications. Drafts are excluded.
 
 **Query parameters**
 
-| Parameter | Values | Required |
-|---|---|---|
-| `status` | `pending`, `approved`, `rejected` | No |
+| Parameter | Values | Required | Default |
+|---|---|---|---|
+| `status` | `pending`, `approved`, `rejected` | No | All submitted |
+| `search` | Provider name or email, up to 100 characters | No | Empty |
+| `page` | Integer from `1` upward | No | `1` |
+| `limit` | Integer from `1` to `50` | No | `10` |
 
-When `status` is omitted, all submitted statuses are returned. Results are ordered with pending first, then by submission/update time. The current implementation returns at most **100** records; pagination is deferred.
+Drafts are excluded. Results are ordered with pending first, then by submission time (newest first). Pagination is performed in MongoDB, so ordering is stable across pages. A page beyond the available range is clamped to the final page. If no applications match, `page` is `1`, `total` is `0`, and `totalPages` is `1`.
+
+Search is case-insensitive and matches the provider's `fullName` or `email`. Regex characters in the search term are escaped before matching.
 
 **Success – 200**
 
@@ -644,7 +649,10 @@ When `status` is omitted, all submitted statuses are returned. Results are order
         "hasIdentityDocument": true
       }
     ],
-    "total": 1
+    "total": 1,
+    "page": 1,
+    "limit": 10,
+    "totalPages": 1
   }
 }
 ```
@@ -653,7 +661,7 @@ When `status` is omitted, all submitted statuses are returned. Results are order
 
 | Status | Reason |
 |---|---|
-| 400 | Invalid status filter |
+| 400 | Invalid status, page, limit, or search length |
 | 401 | Not authenticated |
 | 403 | Not an admin |
 
