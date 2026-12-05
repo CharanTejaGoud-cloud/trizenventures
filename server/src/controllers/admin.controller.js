@@ -12,7 +12,9 @@ export const getStats = asyncHandler(async (_req, res) => {
 });
 
 export const listApplications = asyncHandler(async (req, res) => {
-  const result = await adminService.listApplications(req.query.status);
+  const result = await adminService.listApplications(
+    req.validatedQuery || req.query
+  );
 
   return sendSuccess(res, {
     message: "Applications fetched",

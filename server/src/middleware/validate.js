@@ -14,6 +14,13 @@ export const validate = (schema, source = "body") => (req, _res, next) => {
     return next(new ApiError(400, "Validation failed", errors));
   }
 
-  req[source] = result.data;
+  // Express 5 exposes req.query as a getter, so validated query data is stored
+  // separately. Body validation can still replace req.body directly.
+  if (source === "query") {
+    req.validatedQuery = result.data;
+  } else {
+    req[source] = result.data;
+  }
+
   return next();
 };

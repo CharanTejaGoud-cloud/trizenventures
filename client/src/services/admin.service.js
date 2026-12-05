@@ -5,10 +5,15 @@ export const getAdminStats = async () => {
   return response.data.data;
 };
 
-export const getAdminApplications = async (status) => {
-  const response = await api.get("/admin/applications", {
-    params: status ? { status } : {},
-  });
+export const getAdminApplications = async (query = {}) => {
+  const params = {};
+
+  if (query.status) params.status = query.status;
+  if (query.search) params.search = query.search;
+  if (query.page) params.page = query.page;
+  if (query.limit) params.limit = query.limit;
+
+  const response = await api.get("/admin/applications", { params });
   return response.data.data;
 };
 

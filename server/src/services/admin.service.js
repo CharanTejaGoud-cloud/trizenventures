@@ -1,4 +1,5 @@
 import ProviderProfile from "../models/providerProfile.model.js";
+import User from "../models/user.model.js";
 import { ApiError } from "../utils/apiError.js";
 import { APPLICATION_STATUS } from "../utils/constants.js";
 import { serializeProfile } from "./provider.service.js";
@@ -8,10 +9,19 @@ const SUBMITTED_STATUSES = [
   APPLICATION_STATUS.APPROVED,
   APPLICATION_STATUS.REJECTED,
 ];
-const STATUS_ORDER = {
-  [APPLICATION_STATUS.PENDING]: 0,
-  [APPLICATION_STATUS.APPROVED]: 1,
-  [APPLICATION_STATUS.REJECTED]: 2,
+
+const escapeRegex = (value) =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const findMatchingUserIds = async (search) => {
+  const expression = new RegExp(escapeRegex(search), "i");
+  const users = await User.find({
+    $or: [{ fullName: expression }, { email: expression }],
+  })
+    .select("_id")
+    .lean();
+
+  return users.map((user) => user._id);
 };
 
 const userSummary = (profile) => ({
@@ -72,33 +82,90 @@ const findApplication = async (applicationId) => {
   return profile;
 };
 
-export const listApplications = async (status) => {
-  if (status && !SUBMITTED_STATUSES.includes(status)) {
-    throw new ApiError(400, "Invalid application status filter");
+export const listApplications = async ({
+  status,
+  search = "",
+  page = 1,
+  limit = 10,
+}) => {
+  const match = {
+    applicationStatus: status || { $in: SUBMITTED_STATUSES },
+  };
+
+  if (search) {
+    const userIds = await findMatchingUserIds(search);
+
+    if (userIds.length === 0) {
+      return {
+        applications: [],
+        total: 0,
+        page: 1,
+        limit,
+        totalPages: 1,
+      };
+    }
+
+    match.user = { $in: userIds };
   }
 
+  const total = await ProviderProfile.countDocuments(match);
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const safePage = Math.min(page, totalPages);
+
+  // Pending applications stay at the top of the queue. Sorting happens in
+  // MongoDB so pagination remains stable across pages.
+  const pageIds = await ProviderProfile.aggregate([
+    { $match: match },
+    {
+      $addFields: {
+        queueRank: {
+          $switch: {
+            branches: [
+              {
+                case: { $eq: ["$applicationStatus", APPLICATION_STATUS.PENDING] },
+                then: 0,
+              },
+              {
+                case: {
+                  $eq: ["$applicationStatus", APPLICATION_STATUS.APPROVED],
+                },
+                then: 1,
+              },
+              {
+                case: {
+                  $eq: ["$applicationStatus", APPLICATION_STATUS.REJECTED],
+                },
+                then: 2,
+              },
+            ],
+            default: 3,
+          },
+        },
+      },
+    },
+    { $sort: { queueRank: 1, submittedAt: -1, updatedAt: -1, _id: -1 } },
+    { $skip: (safePage - 1) * limit },
+    { $limit: limit },
+    { $project: { _id: 1 } },
+  ]);
+
   const profiles = await ProviderProfile.find({
-    applicationStatus: status || { $in: SUBMITTED_STATUSES },
-  })
-    .populate("user", "fullName email createdAt")
-    .sort({ submittedAt: -1, updatedAt: -1 })
-    .limit(100);
+    _id: { $in: pageIds.map((item) => item._id) },
+  }).populate("user", "fullName email createdAt");
 
-  // Pending applications stay at the top of the queue, followed by reviewed
-  // applications. Phase 5 will replace this with database pagination and search.
-  profiles.sort((a, b) => {
-    const statusDifference =
-      STATUS_ORDER[a.applicationStatus] - STATUS_ORDER[b.applicationStatus];
-    if (statusDifference !== 0) return statusDifference;
-
-    const aDate = a.submittedAt || a.updatedAt;
-    const bDate = b.submittedAt || b.updatedAt;
-    return new Date(bDate) - new Date(aDate);
-  });
+  const profilesById = new Map(
+    profiles.map((profile) => [profile._id.toString(), profile])
+  );
 
   return {
-    applications: profiles.map(toApplicationSummary),
-    total: profiles.length,
+    applications: pageIds
+      .map((item) => profilesById.get(item._id.toString()))
+      .filter(Boolean)
+      .map(toApplicationSummary),
+    total,
+    page: safePage,
+    limit,
+    totalPages,
   };
 };
 
