@@ -12,5 +12,26 @@ export const APPLICATION_STATUS = {
   REJECTED: "rejected",
 };
 
+export const SERVICE_CATEGORIES = [
+  "Cleaning",
+  "Home Repairs",
+  "Beauty & Wellness",
+  "Tutoring",
+  "Moving & Packing",
+  "Event Services",
+  "Healthcare",
+  "Photography",
+  "Other",
+];
+
+export const MAX_PROFILE_CATEGORIES = 5;
+export const MAX_PROFILE_SKILLS = 20;
+export const MAX_PROFILE_PHOTO_BYTES = 5 * 1024 * 1024;
+export const ALLOWED_PROFILE_PHOTO_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+];
+
 export const homeForRole = (role) =>
   role === ROLES.ADMIN ? "/admin" : "/dashboard";

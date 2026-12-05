@@ -5,7 +5,6 @@ import { TOKEN_STORAGE_KEY } from "../utils/constants";
 // In production VITE_API_URL points at the deployed Render API.
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "/api",
-  headers: { "Content-Type": "application/json" },
 });
 
 // Attach the JWT to every request after login.

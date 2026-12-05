@@ -2,7 +2,7 @@
 
 A MERN stack application where service providers register, complete their profile, upload verification documents, and submit their application for admin review. Admins can review, approve, or reject applications.
 
-> Status: **Phase 1 and Phase 2 complete** — project setup, database models, JWT authentication, role authorization, and the frontend auth flow are working against MongoDB Atlas.
+> Status: **Phases 1–2 complete. Phase 3 is implemented and verified except for the live Cloudinary upload, which needs an API key with upload/create permission.** See [Cloudinary upload troubleshooting](#cloudinary-upload-troubleshooting).
 
 ## Tech Stack
 
@@ -16,22 +16,22 @@ A MERN stack application where service providers register, complete their profil
 trizenVentures/
 ├── client/                  # React frontend
 │   └── src/
-│       ├── components/      # reusable UI + ProtectedRoute
+│       ├── components/      # reusable UI, form controls, photo uploader, route guard
 │       ├── context/         # AuthContext
 │       ├── hooks/           # useAuth
 │       ├── layouts/         # AuthLayout, DashboardLayout
-│       ├── pages/           # login, register, dashboards
+│       ├── pages/           # auth, dashboards, profile, application status
 │       ├── services/        # Axios instance + API modules
-│       └── utils/           # constants, Zod form schemas
+│       └── utils/           # constants, navigation, Zod schemas, error mapping
 ├── server/                  # Express backend
 │   └── src/
 │       ├── config/          # MongoDB, DNS
 │       ├── controllers/     # HTTP handlers
-│       ├── middleware/      # auth, validation, errors
-│       ├── models/          # User, ProviderProfile
-│       ├── routes/          # auth routes
+│       ├── middleware/      # auth, validation, upload, errors
+│       ├── models/          # User, ProviderProfile, file metadata
+│       ├── routes/          # auth and provider routes
 │       ├── scripts/         # secure admin seed
-│       ├── services/        # auth business logic
+│       ├── services/        # auth, provider, and Cloudinary logic
 │       ├── utils/           # errors, responses, constants
 │       └── validators/      # Zod schemas
 └── docs/                    # API documentation
@@ -41,7 +41,7 @@ trizenVentures/
 
 - Node.js 20+ and npm
 - MongoDB Atlas cluster (or local MongoDB)
-- Cloudinary account (needed from Phase 3)
+- Cloudinary account with an API key that has **upload/create** permission
 
 ## Local Setup
 
@@ -51,7 +51,7 @@ trizenVentures/
 cd server
 npm install
 copy .env.example .env
-# edit .env with your MongoDB URI, JWT secret, and admin credentials
+# edit .env with MongoDB, JWT, admin, and Cloudinary credentials
 npm run seed:admin
 npm run dev
 ```
@@ -90,7 +90,9 @@ After seeding, log in through the normal login page. The backend role decides wh
 | `PORT` | Backend port (default 5050) |
 | `MONGODB_URI` | MongoDB Atlas connection string |
 | `JWT_SECRET` | Secret used to sign/verify JWTs |
-| `CLOUDINARY_*` | Cloudinary credentials (Phase 3) |
+| `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name |
+| `CLOUDINARY_API_KEY` | Cloudinary API key; must have upload/create permission |
+| `CLOUDINARY_API_SECRET` | Cloudinary API secret |
 | `FRONTEND_URL` | Allowed CORS origin |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Seed credentials for the first admin |
 | `DNS_SERVERS` | Optional local DNS override if Node cannot resolve Atlas SRV records |
@@ -113,6 +115,26 @@ DNS_SERVERS=8.8.8.8,1.1.1.1
 
 Leave it empty on Render unless the host has the same issue. The application calls `configureDns()` at startup only when this variable is set.
 
+### Cloudinary upload troubleshooting
+
+Cloudinary's API can be reachable while uploads are still forbidden. If the API returns:
+
+```
+403 Request forbidden due to missing permissions (actions=["create"])
+```
+
+the Cloudinary API key is valid for reads but does not have permission to upload. Signed uploads use the API key and secret, so permission must be granted to that key.
+
+To fix it:
+
+1. Open the Cloudinary Console for the same cloud name used in `server/.env`.
+2. Go to **Settings → API Keys**.
+3. Generate a new key with **Full access** or at least **Upload/create** permission.
+4. Put the new key and secret in `server/.env`.
+5. Restart the backend and upload a profile photo again.
+
+Never paste the secret into chat, screenshots, or Git. `.env` files are git-ignored; `.env.example` only contains placeholders.
+
 ## Authentication
 
 - Passwords are hashed with bcrypt (12 rounds).
@@ -121,43 +143,112 @@ Leave it empty on Render unless the host has the same issue. The application cal
 - `protect` verifies the token and loads the current user.
 - `authorize(...roles)` enforces roles on the server.
 - Registration always creates a `provider`; a `role` field in the request is stripped by Zod.
+- Admins cannot register publicly; the seed script is the only admin creation path.
 
 See [docs/API.md](docs/API.md) for endpoint details and examples.
 
+## Provider Profile (Phase 3)
+
+Providers can:
+
+- Add a phone number
+- Choose 1–5 service categories
+- Add up to 20 skills
+- Record 0–60 years of experience
+- Add city, area, state, and a 6-digit pincode
+- Upload a JPG, PNG, or WebP profile photo up to 5 MB
+
+Endpoints:
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/api/providers/me` | Fetch the full provider profile |
+| `PUT` | `/api/providers/profile` | Update profile details |
+| `POST` | `/api/providers/photo` | Upload a profile photo (`multipart/form-data`, field `photo`) |
+| `GET` | `/api/providers/status` | Fetch status, completion, dates, and edit permission |
+
+### Edit rules
+
+```
+draft ──submit──> pending ──approve──> approved
+  ^                  |
+  |                  └──reject──> rejected
+  |                                  |
+  └──────────edit────────────────────┘
+```
+
+- Profiles are editable only in `draft` or `rejected`.
+- Editing a rejected profile returns it to `draft`; admin remarks stay visible until the next submission.
+- `pending` and `approved` profiles are locked by the backend.
+
+### Upload pipeline
+
+```
+multipart/form-data
+→ Multer memoryStorage (no files written to server disk)
+→ MIME type and 5 MB limit
+→ Cloudinary upload_stream
+→ save only file metadata in MongoDB
+→ delete the old Cloudinary photo
+→ delete the new asset if the database save fails
+```
+
+Profile photos are public images. Verification documents in Phase 4 will use a private access model.
+
+### Completion calculation
+
+The profile has eight completion checks: phone, categories, skills, experience, city, area, photo, and verification documents. Until document upload is added, a fully completed Phase 3 profile tops out at **88%** (7 of 8 checks). The final 12% comes from verification documents.
+
 ## Application Status Lifecycle
 
-```
-draft --submit--> pending --approve--> approved
-  ^                   |
-  |                   --reject--> rejected
-  |                         |
-  -------edit--------------- (rejected → draft, remarks kept)
-```
-
-Only `draft`/`rejected` profiles may be edited; only `pending` applications may be reviewed. The submit and admin endpoints are added in Phases 3 and 4.
+Only `draft`/`rejected` profiles may be edited; only `pending` applications may be reviewed. Submission and admin review endpoints are added in Phase 4.
 
 ## Verification
 
-Phase 2 was verified against MongoDB Atlas:
+### Phase 3 API verification
 
-- 18/18 logic checks (validation, bcrypt, JWT, model defaults, completion math)
-- 10/10 HTTP checks (health, 404, 401, 400, malformed JSON)
-- 21/21 integration checks (register, forced provider role, login, `/me`, duplicate email, wrong password, admin login, role middleware)
-- Frontend production build passes
-- Vite proxy reaches the live API
+- **33/33** integration checks passed against MongoDB Atlas:
+  - registration and empty profile
+  - profile updates and persistence
+  - duplicate category and skill rejection
+  - unknown category, invalid phone, and invalid pincode rejection
+  - completion percentage math
+  - file type and 5 MB limit rejection
+  - graceful failure when Cloudinary rejects the upload (profile remains unchanged)
+  - status endpoint and `canEdit`
+  - pending profile lock (409)
+  - rejected → draft edit behavior with remarks preserved
+  - anonymous, provider, and admin role enforcement
 
-To test manually:
+### Phase 3 UI verification
+
+A headless Chrome check rendered the real app against the live API:
+
+- Dashboard shows welcome text, status, 75% completion, and both quick actions
+- Profile page renders existing phone, categories, skills, location, and photo controls
+- Browser-side Zod validation blocks an invalid phone number
+- Status page renders draft state, completion, review dates, and onboarding journey
+- A provider visiting `/admin` is redirected to `/dashboard`
+- Mobile layout at 390 px has no horizontal overflow, the navigation drawer opens, and profile values render correctly
+- No browser console errors or page exceptions
+
+The production build passes with `npm run build`.
+
+### Manual test
 
 1. Register at `http://localhost:5173/register`.
-2. Confirm you land on `/dashboard` as a provider.
-3. Log out, log in with the seeded admin, and confirm `/admin`.
-4. Try opening `/admin` while logged in as a provider — the frontend redirects, and the API independently enforces roles.
+2. Open **My profile** and fill phone, categories, skills, experience, and location.
+3. Save and confirm completion rises to 75%.
+4. Upload a profile photo and confirm completion rises to 88%.
+5. Open **Application status** and confirm the draft state and timeline.
+6. Log out, log in with the seeded admin, and confirm `/admin`.
+7. Try opening `/admin` as a provider: the UI redirects and the API independently enforces the role.
 
 ## Roadmap
 
 1. ✅ Phase 1 – Project setup
 2. ✅ Phase 2 – Database models, JWT auth, roles, auth UI
-3. Provider profile editing, categories, location, photo uploads
+3. 🟡 Phase 3 – Provider profile, service details, location, photo upload (live upload pending Cloudinary key permission)
 4. Document uploads, submission, admin review, approval/rejection
 5. Search, filters, pagination, dashboard statistics
 6. Testing, deployment, Postman collection, demo video
@@ -169,3 +260,7 @@ To test manually:
 - `passwordHash` uses `select: false` and is removed from JSON.
 - The same login error is used for unknown email and wrong password.
 - JWTs are stored in `localStorage` for this assignment. A production hardening step is an `httpOnly` cookie to reduce XSS token theft risk.
+- Uploads are limited by MIME type and size, stored in memory, and streamed to Cloudinary.
+- Only Cloudinary metadata is stored in MongoDB, not file bytes.
+- The previous profile photo is deleted after a successful replacement.
+- Backend validation is authoritative; client validation is only for fast feedback.

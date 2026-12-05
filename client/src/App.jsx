@@ -4,6 +4,8 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import ProviderDashboardPage from "./pages/ProviderDashboardPage";
+import ProfilePage from "./pages/ProfilePage";
+import ApplicationStatusPage from "./pages/ApplicationStatusPage";
 import AdminDashboardPage from "./pages/AdminDashboardPage";
 import RoleHomeRedirect from "./pages/RoleHomeRedirect";
 import NotFoundPage from "./pages/NotFoundPage";
@@ -21,6 +23,8 @@ export default function App() {
           {/* Provider-only routes */}
           <Route element={<ProtectedRoute allowedRoles={[ROLES.PROVIDER]} />}>
             <Route path="/dashboard" element={<ProviderDashboardPage />} />
+            <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/status" element={<ApplicationStatusPage />} />
           </Route>
 
           {/* Admin-only routes */}

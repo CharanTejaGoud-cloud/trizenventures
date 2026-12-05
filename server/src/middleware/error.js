@@ -51,6 +51,15 @@ export const errorHandler = (err, _req, res, _next) => {
     }));
   }
 
+  // Multer file upload limits
+  if (err.name === "MulterError") {
+    statusCode = 400;
+    message =
+      err.code === "LIMIT_FILE_SIZE"
+        ? "Image is too large. Maximum size is 5 MB"
+        : err.message;
+  }
+
   // JWT errors that were not caught earlier
   if (["JsonWebTokenError", "TokenExpiredError", "NotBeforeError"].includes(err.name)) {
     statusCode = 401;

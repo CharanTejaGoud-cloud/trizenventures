@@ -1,7 +1,8 @@
+import { Link } from "react-router-dom";
 import {
+  ArrowRight,
   BadgeCheck,
-  FileText,
-  LayoutDashboard,
+  ClipboardCheck,
   Mail,
   UserRound,
 } from "lucide-react";
@@ -10,14 +11,8 @@ import StatusBadge from "../components/StatusBadge";
 import Alert from "../components/Alert";
 import Spinner from "../components/Spinner";
 import useAuth from "../hooks/useAuth";
-import {
-  APPLICATION_STATUS,
-  ROLES,
-} from "../utils/constants";
-
-const navItems = [
-  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, end: true },
-];
+import { APPLICATION_STATUS, ROLES } from "../utils/constants";
+import { providerNavItems } from "../utils/navigation";
 
 export default function ProviderDashboardPage() {
   const { user, profile } = useAuth();
@@ -28,7 +23,7 @@ export default function ProviderDashboardPage() {
     <DashboardLayout
       title={`Welcome, ${user?.fullName?.split(" ")[0] || "Provider"}`}
       subtitle="Track your onboarding progress and application status."
-      navItems={navItems}
+      navItems={providerNavItems}
     >
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Status card */}
@@ -79,6 +74,14 @@ export default function ProviderDashboardPage() {
                   </Alert>
                 )}
 
+              {status === APPLICATION_STATUS.DRAFT &&
+                profile.rejectionRemarks && (
+                  <Alert variant="error" className="mt-5">
+                    <span className="font-semibold">Previous admin feedback: </span>
+                    {profile.rejectionRemarks}
+                  </Alert>
+                )}
+
               {status === APPLICATION_STATUS.APPROVED && (
                 <Alert variant="success" className="mt-5">
                   Your application is approved. You can now start receiving
@@ -90,6 +93,14 @@ export default function ProviderDashboardPage() {
                 <Alert variant="info" className="mt-5">
                   Your application is under review. Editing is locked until an
                   admin makes a decision.
+                </Alert>
+              )}
+
+              {status === APPLICATION_STATUS.DRAFT && !profile.rejectionRemarks && (
+                <Alert variant="info" className="mt-5">
+                  Complete your profile details to prepare for review.
+                  Verification documents and submission are the next onboarding
+                  step.
                 </Alert>
               )}
             </>
@@ -132,23 +143,60 @@ export default function ProviderDashboardPage() {
         </section>
       </div>
 
-      {/* Phase placeholder */}
-      <section className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-6">
-        <div className="flex items-start gap-3">
-          <FileText className="mt-0.5 h-5 w-5 text-slate-400" aria-hidden="true" />
-          <div>
-            <h2 className="text-sm font-semibold text-slate-900">
-              Profile and documents
-            </h2>
-            <p className="mt-1 max-w-2xl text-sm text-slate-600">
-              In Phase 3 this area will contain the profile completion form,
-              service categories, location, photo upload, and verification
-              documents. The completion indicator above is already calculated
-              from your real profile record.
-            </p>
+      {/* Quick actions */}
+      <div className="mt-6 grid gap-4 md:grid-cols-2">
+        <Link
+          to="/profile"
+          className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-emerald-300 hover:shadow"
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <span className="inline-flex rounded-lg bg-emerald-50 p-2 text-emerald-700">
+                <UserRound className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <h2 className="mt-4 text-sm font-semibold text-slate-900">
+                Profile details
+              </h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Manage your services, skills, experience, location, and photo.
+              </p>
+            </div>
+            <ArrowRight
+              className="mt-1 h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-emerald-600"
+              aria-hidden="true"
+            />
           </div>
-        </div>
-      </section>
+          <p className="mt-4 text-xs font-medium text-emerald-700">
+            {percent}% complete · Edit profile
+          </p>
+        </Link>
+
+        <Link
+          to="/status"
+          className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-emerald-300 hover:shadow"
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <span className="inline-flex rounded-lg bg-sky-50 p-2 text-sky-700">
+                <ClipboardCheck className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <h2 className="mt-4 text-sm font-semibold text-slate-900">
+                Application status
+              </h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Follow your review timeline and read any admin feedback.
+              </p>
+            </div>
+            <ArrowRight
+              className="mt-1 h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-emerald-600"
+              aria-hidden="true"
+            />
+          </div>
+          <p className="mt-4 text-xs font-medium text-sky-700">
+            View current status
+          </p>
+        </Link>
+      </div>
     </DashboardLayout>
   );
 }

@@ -51,6 +51,7 @@ const providerProfileSchema = new Schema(
       city: { type: String, trim: true, default: "" },
       area: { type: String, trim: true, default: "" },
       state: { type: String, trim: true, default: "" },
+      pincode: { type: String, trim: true, default: "" },
     },
     verificationDocuments: {
       type: [verificationDocumentSchema],
